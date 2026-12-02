@@ -1,0 +1,35 @@
+/* ORTOMED 08.42 – order status and administrative actions */
+.oa-order-row{transition:background-color .18s}
+.oa-order-row-new{background:#fffbf2}
+.oa-order-row-processing{background:#f1f8ff}
+.oa-order-row-shipped{background:#f0faf3}
+.oa-order-row-completed{background:#e9f7ed}
+.oa-order-row-archived{background:#f3f5f7;opacity:.82}
+.oa-order-row-new td:first-child{border-left:4px solid #e4a02c}
+.oa-order-row-processing td:first-child{border-left:4px solid #2584bb}
+.oa-order-row-shipped td:first-child,.oa-order-row-completed td:first-child{border-left:4px solid #24925b}
+.oa-status-select.oa-status-new,.oa-order-status-badge.oa-status-new{background:#fff0ce;color:#825000;border-color:#efcf8b}
+.oa-status-select.oa-status-processing,.oa-order-status-badge.oa-status-processing{background:#e5f3ff;color:#0a5d96;border-color:#b3d9f5}
+.oa-status-select.oa-status-shipped,.oa-order-status-badge.oa-status-shipped{background:#e1f6e8;color:#116a42;border-color:#a5dcbc}
+.oa-status-select.oa-status-completed,.oa-order-status-badge.oa-status-completed{background:#d5f1e0;color:#135f3d;border-color:#9cdbb2}
+.oa-order-status-badge{display:inline-flex;align-items:center;border:1px solid;border-radius:50px;font-size:12px;font-weight:700;padding:4px 10px;vertical-align:middle;margin-left:8px}
+.oa-order-status-badge.oa-status-archived{background:#e9edf2;color:#4f5d6d;border-color:#bbc5ce}
+.oa-order-actions,.oa-orders-tools{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.oa-archived-toggle{display:inline-flex;align-items:center;gap:6px;font-size:12px;color:#526f8e;cursor:pointer}
+.oa-order-delete,.oa-order-archive{display:inline-flex;align-items:center;justify-content:center;gap:6px;cursor:pointer;font-size:12px;font-weight:700;border-radius:8px;padding:9px 12px}
+.oa-order-delete{color:#a42e2e;background:#fff5f5;border:1px solid #e9bebe}
+.oa-order-delete:hover{background:#ffe9e9}
+.oa-order-delete:disabled{opacity:.45;cursor:not-allowed}
+.oa-order-archive{color:#325b78;background:#f1f6fb;border:1px solid #bcd4e4}
+.oa-order-delete-note{margin-top:14px;font-size:12px;color:#765b32;background:#fff9ea;border:1px solid #f0dfad;border-radius:8px;padding:10px}
+.oa-order-modal-footer{display:flex;align-items:center;justify-content:flex-end;gap:10px;flex-wrap:wrap}
+
+/* ORTOMED 08.43 — cancelled orders and navigation counter */
+.oa-menu-label{min-width:0;flex:1;text-align:left}
+.oa-order-nav-count{display:inline-flex;align-items:center;justify-content:center;min-width:23px;height:23px;padding:0 6px;margin-left:auto;background:#dc373f;color:#fff;font-size:12px;font-weight:800;border-radius:99px;box-shadow:0 2px 6px #0002;line-height:1}
+.oa-order-row-cancelled{background:#f7f2f3;color:#7d6366}
+.oa-order-row-cancelled td:first-child{border-left:4px solid #a68b92}
+.oa-status-select.oa-status-cancelled,.oa-order-status-badge.oa-status-cancelled{background:#f5e4e6;color:#8c3545;border-color:#dfb6bf}
+.oop-card.oop-card-cancelled{border-left:5px solid #b38e98;background:#faf3f5}
+.oop-state-cancelled{background:#f4e2e7;color:#8a344b}
+.oop-card-actions .oop-cancel{background:#fff1df;color:#8d4d09;border:1px solid #e7bb84;font-size:12px;font-weight:700;padding:9px 11px;border-radius:8px;cursor:pointer}

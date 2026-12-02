@@ -1,0 +1,6 @@
+/* Availability status, demo stock by SKU and size */
+.ort-stock-label.unavailable{position:absolute;z-index:3;top:12px;left:12px;display:inline-block;background:#a92929;color:#fff;border-radius:7px;padding:6px 9px;font-size:12px;font-weight:700}
+.ort-stock-small{font-size:12px;color:#15784b;font-weight:650;margin:6px 0}
+.product-card:has(.ort-stock-label.unavailable) .ort-stock-small{color:#b52b2b}
+.product-card .card-add:disabled,.ort-detail-add:disabled,.ort-checkout-submit:disabled{cursor:not-allowed;opacity:.55;filter:grayscale(.3)}
+.ort-stock-unavailable{color:#b52b2b!important}

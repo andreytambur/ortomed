@@ -1,7 +1,7 @@
 import {useEffect,useMemo,useState} from 'react';
 import {Link,useParams} from 'react-router-dom';
 import {useTranslation} from 'react-i18next';
-import {ArrowRight,BookOpen,CheckCircle2,ChevronDown,ChevronRight,Info,PackageSearch,Ruler,Search,ShieldAlert,Stethoscope} from 'lucide-react';
+import {ArrowRight,BookOpen,CheckCircle2,ChevronDown,ChevronRight,Info,PackageSearch,Ruler,ShieldAlert,Stethoscope} from 'lucide-react';
 import {categories,products,formatPrice,type Product} from '../data/products';
 import './CategoryGuide.css';
 import {readGuide,GUIDE_EVENT} from '../data/guideContent';
@@ -24,23 +24,68 @@ export const profiles:Record<string,Profile>={
 };
 const tr=(c:Copy,ru:boolean)=>ru?c.ru:c.ro;
 export default function CategoryGuide({forcedCategoryId}:{forcedCategoryId?:string}={}){
- const {categoryId:paramId}=useParams(); const categoryId=forcedCategoryId??paramId;const {i18n}=useTranslation();const ru=i18n.language.toLowerCase().startsWith('ru');
- const [version,setVersion]=useState(0);const [open,setOpen]=useState<number|null>(0);
- useEffect(()=>{const fn=()=>setVersion(v=>v+1);window.addEventListener('ortomed-categories-updated',fn);window.addEventListener('ortomed-catalog-updated',fn);window.addEventListener(GUIDE_EVENT,fn);return()=>{window.removeEventListener('ortomed-categories-updated',fn);window.removeEventListener('ortomed-catalog-updated',fn);window.removeEventListener(GUIDE_EVENT,fn)}},[]);
+ const {categoryId:paramId}=useParams();
+ const categoryId=forcedCategoryId??paramId;
+ const {i18n}=useTranslation();
+ const ru=i18n.language.toLowerCase().startsWith('ru');
+ const [version,setVersion]=useState(0);
+ const [open,setOpen]=useState<number|null>(0);
+ const [tab,setTab]=useState<'types'|'measure'|'use'>('types');
+ useEffect(()=>{
+  const fn=()=>setVersion(v=>v+1);
+  window.addEventListener('ortomed-categories-updated',fn);
+  window.addEventListener('ortomed-catalog-updated',fn);
+  window.addEventListener(GUIDE_EVENT,fn);
+  return()=>{
+   window.removeEventListener('ortomed-categories-updated',fn);
+   window.removeEventListener('ortomed-catalog-updated',fn);
+   window.removeEventListener(GUIDE_EVENT,fn);
+  };
+ },[]);
  const category=useMemo(()=>categories.find(c=>c.id===categoryId),[categoryId,version]);
  const items=useMemo(()=>products.filter(p=>p.category===categoryId),[categoryId,version]);
  const custom=categoryId?readGuide(categoryId):undefined;
  const profile:Profile=custom?{intro:custom.intro,types:custom.types,measure:custom.measure,use:custom.use,faq:custom.faq}:categoryId&&profiles[categoryId]||base;
  const heroImage=custom?.heroImage||category?.image||'/ortomed/images/product-1.webp';
  const heading=custom?.title||{ro:category?.ro||'',ru:category?.ru||''};
- if(!category)return <main className="opgh opgh-container opgh-section"><h1>{ru?'Категория не найдена':'Categoria nu a fost găsită'}</h1><Link className="opgh-primary" to="/ghid-pacient">{ru?'Вернуться к руководствам':'Înapoi la ghiduri'}<ArrowRight size={18}/></Link></main>;
- return <main className="opgh"><nav className="opgh-container opgh-breadcrumb"><Link to="/">{ru?'Главная':'Acasă'}</Link><ChevronRight size={15}/><Link to="/ghid-pacient">{ru?'Гид пациента':'Ghidul pacientului'}</Link><ChevronRight size={15}/><span>{ru?category.ru:category.ro}</span></nav>
- <section className="opgh-detail-hero"><div className="opgh-container opgh-detail-inner"><div><span className="opgh-eyebrow"><BookOpen size={17}/>{ru?'РУКОВОДСТВО ПО КАТЕГОРИИ':'GHID PE CATEGORIE'}</span><h1>{tr(heading,ru)}</h1><p>{tr(profile.intro,ru)}</p><a href="#produse" className="opgh-primary">{ru?'Товары категории':'Produsele categoriei'}<ArrowRight size={18}/></a></div><img src={heroImage} alt={tr(heading,ru)}/></div></section>
- <nav className="opgh-inpage"><div className="opgh-container"><a href="#tipuri">{ru?'Типы':'Tipuri'}</a><a href="#marimi">{ru?'Размеры':'Mărimi'}</a><a href="#utilizare">{ru?'Применение':'Utilizare'}</a><a href="#produse">{ru?'Товары':'Produse'}</a><a href="#intrebari">FAQ</a></div></nav>
- <section className="opgh-container opgh-section" id="tipuri"><span className="opgh-kicker">01 / {ru?'ОСОБЕННОСТИ':'CARACTERISTICI'}</span><h2>{ru?'На что обратить внимание':'La ce să fii atent'}</h2><div className="opgh-steps">{profile.types.map((v,i)=><article key={i}><CheckCircle2/><strong>0{i+1}</strong><p>{tr(v,ru)}</p></article>)}</div></section>
- <section className="opgh-soft" id="marimi"><div className="opgh-container opgh-section"><span className="opgh-kicker">02 / {ru?'РАЗМЕР':'MĂRIME'}</span><h2>{ru?'Как подобрать размер':'Cum alegi mărimea'}</h2><div className="opgh-steps">{profile.measure.map((v,i)=><article key={i}><Ruler/><strong>0{i+1}</strong><p>{tr(v,ru)}</p></article>)}</div><div className="opgh-medical"><Info size={20}/><p>{ru?'Размерные сетки не универсальны. Проверяйте официальную таблицу выбранной модели.':'Tabelele de mărimi diferă în funcție de model. Verifică întotdeauna tabelul producătorului.'}</p></div></div></section>
- <section className="opgh-container opgh-section" id="utilizare"><span className="opgh-kicker">03 / {ru?'ИСПОЛЬЗОВАНИЕ':'UTILIZARE'}</span><h2>{ru?'Правила использования':'Reguli de utilizare'}</h2><div className="opgh-steps">{profile.use.map((v,i)=><article key={i}><ShieldAlert/><strong>0{i+1}</strong><p>{tr(v,ru)}</p></article>)}</div><div className="opgh-medical"><ShieldAlert size={20}/><p>{ru?'При травме с выраженной болью, деформацией или невозможностью опереться на конечность обращайтесь за срочной медицинской помощью.':'În caz de traumatism cu durere intensă, deformare sau imposibilitate de sprijin, cere ajutor medical urgent.'}</p></div></section>
- <section className="opgh-soft" id="produse"><div className="opgh-container opgh-section"><span className="opgh-kicker">04 / ORTOMED</span><h2>{ru?'Товары этой категории':'Produse din această categorie'}</h2><p className="opgh-muted">{ru?'Название, SKU и цена берутся из текущего каталога.':'Denumirea, codul SKU și prețul sunt preluate din catalogul curent.'}</p><div className="opgh-products">{items.length?items.map((p:Product)=><Link to={'/produs/'+encodeURIComponent(p.id)} className="opgh-product" key={p.id}><img src={p.image} alt={ru?p.nameRu:p.nameRo} loading="lazy"/><div><span className="opgh-sku">SKU: {p.id}</span><h3>{ru?p.nameRu:p.nameRo}</h3><b>{formatPrice(p.price)}</b><span className="opgh-explore">{ru?'Открыть товар':'Vezi produsul'} <ArrowRight size={16}/></span></div></Link>):<div className="opgh-empty"><PackageSearch size={32}/>{ru?'Пока нет товаров в этой категории.':'Nu sunt produse în această categorie.'}</div>}</div><Link to={'/produse?category='+encodeURIComponent(category.id)} className="opgh-secondary"><Search size={18}/>{ru?'Открыть категорию в каталоге':'Deschide categoria în catalog'}</Link></div></section>
- <section className="opgh-container opgh-section" id="intrebari"><span className="opgh-kicker">05 / FAQ</span><h2>{ru?'Частые вопросы':'Întrebări frecvente'}</h2><div className="opgh-faq">{profile.faq.map(([q,a],i)=><article key={i}><button type="button" onClick={()=>setOpen(open===i?null:i)} aria-expanded={open===i}>{tr(q,ru)}<ChevronDown className={open===i?'opgh-rotate':''} size={18}/></button>{open===i&&<p>{tr(a,ru)}</p>}</article>)}</div></section>
- <section className="opgh-container opgh-contact"><Stethoscope size={30}/><div><h2>{ru?'Нужна помощь с подбором?':'Ai nevoie de ajutor?'}</h2><p>{ru?'Консультант поможет проверить характеристики и размеры изделия.':'Un consultant te ajută să verifici caracteristicile și mărimea.'}</p></div><Link className="opgh-primary" to="/solicita-consultatie">{ru?'Запросить консультацию':'Solicită consultație'}<ArrowRight size={18}/></Link></section><div className="opgh-container opgh-medical opgh-bottom-note"><Info size={18}/><p>{ru?'Информация ознакомительная; она не заменяет диагностику, рекомендации врача и инструкцию производителя.':'Informațiile sunt orientative și nu înlocuiesc diagnosticul, recomandările medicale sau instrucțiunile producătorului.'}</p></div></main>;
+ const activeItems=tab==='types'?profile.types:tab==='measure'?profile.measure:profile.use;
+ const tabTitle=tab==='types'?(ru?'Какие варианты бывают':'Ce tipuri există'):tab==='measure'?(ru?'Как подобрать размер':'Cum alegi mărimea'):(ru?'Как пользоваться':'Cum se utilizează');
+ if(!category)return <main className="opgh opgh-notfound"><h1>{ru?'Категория не найдена':'Categoria nu a fost găsită'}</h1><Link className="opgh-primary" to="/ghid-pacient">{ru?'Все руководства':'Toate ghidurile'} <ArrowRight size={18}/></Link></main>;
+ const topProduct=items[0];
+ return <main className="opgh">
+  <div className="opgh-shell">
+   <nav aria-label="Breadcrumb" className="opgh-breadcrumb"><Link to="/">{ru?'Главная':'Acasă'}</Link><ChevronRight size={14}/><Link to="/ghid-pacient">{ru?'Гид пациента':'Ghidul pacientului'}</Link><ChevronRight size={14}/><span>{tr(heading,ru)}</span></nav>
+   <section className="opgh-hero" aria-labelledby="opgh-title">
+    <div className="opgh-hero-copy">
+     <div className="opgh-eyebrow"><BookOpen size={15}/>{ru?'ГИД ORTOMED':'GHID ORTOMED'} <span className="opgh-dot"/> {ru?'Практические советы':'Sfaturi practice'}</div>
+     <h1 id="opgh-title">{tr(heading,ru)}</h1>
+     <p>{tr(profile.intro,ru)}</p>
+     <div className="opgh-hero-actions"><a className="opgh-primary" href="#ghid">{ru?'Читать руководство':'Citește ghidul'}<ArrowRight size={17}/></a><a className="opgh-link-button" href="#produse">{ru?'Смотреть товары':'Vezi produsele'}<ChevronRight size={17}/></a></div>
+     <div className="opgh-hero-meta"><span><CheckCircle2 size={15}/>{ru?'Подбор по модели':'Alegere pe model'}</span><span><Ruler size={15}/>{ru?'Правильный размер':'Mărimea corectă'}</span></div>
+    </div>
+    <div className="opgh-hero-photo"><img src={heroImage} alt={tr(heading,ru)}/><span className="opgh-photo-stamp">ORTOMED <span>GUIDE</span></span></div>
+   </section>
+   <nav className="opgh-jump" aria-label={ru?'Разделы руководства':'Secțiunile ghidului'}><span>{ru?'На странице':'Pe această pagină'}</span><a href="#ghid">{ru?'Как выбрать':'Cum alegi'}</a><a href="#produse">{ru?'Товары':'Produse'}</a><a href="#intrebari">FAQ</a></nav>
+   <section className="opgh-content" id="ghid">
+    <div className="opgh-main">
+     <div className="opgh-sectionhead"><span className="opgh-overline">01 / {ru?'КРАТКО И ПОНЯТНО':'PE SCURT ȘI CLAR'}</span><h2>{ru?'Что важно знать перед покупкой':'Ce trebuie să știi înainte de cumpărare'}</h2><p>{ru?'Выберите тему ниже — без длинных текстов и пустых карточек.':'Alege tema de mai jos pentru explicații clare, fără pași inutili.'}</p></div>
+     <div className="opgh-tabs" role="tablist" aria-label={ru?'Тема руководства':'Subiectul ghidului'}>
+      <button role="tab" aria-selected={tab==='types'} className={tab==='types'?'is-active':''} onClick={()=>setTab('types')}><BookOpen size={18}/>{ru?'Виды изделий':'Tipuri'}</button>
+      <button role="tab" aria-selected={tab==='measure'} className={tab==='measure'?'is-active':''} onClick={()=>setTab('measure')}><Ruler size={18}/>{ru?'Выбор размера':'Mărime'}</button>
+      <button role="tab" aria-selected={tab==='use'} className={tab==='use'?'is-active':''} onClick={()=>setTab('use')}><ShieldAlert size={18}/>{ru?'Использование':'Utilizare'}</button>
+     </div>
+     <div className="opgh-tab-body" role="tabpanel"><h3>{tabTitle}</h3><div className="opgh-points">{activeItems.map((item,i)=><div className="opgh-point" key={i}><span className="opgh-point-number">{String(i+1).padStart(2,'0')}</span><p>{tr(item,ru)}</p><CheckCircle2 size={17}/></div>)}</div></div>
+     <div className="opgh-notice"><Info size={19}/><p>{tab==='measure'?(ru?'У каждого производителя собственная размерная сетка. Сверяйте измерения с выбранной моделью.':'Fiecare producător are propriul tabel de mărimi. Verifică măsurătorile pentru modelul ales.'):(ru?'Гид помогает сравнить изделия, но не заменяет рекомендации врача и инструкцию производителя.':'Ghidul ajută la compararea produselor, dar nu înlocuiește recomandarea medicală și instrucțiunile producătorului.')}</p></div>
+    </div>
+    <aside className="opgh-side">
+     <div className="opgh-side-help"><span className="opgh-side-ico"><Stethoscope size={22}/></span><h3>{ru?'Не уверены, что выбрать?':'Nu știi ce să alegi?'}</h3><p>{ru?'Поможем сверить модель, размер и особенности изделия.':'Te ajutăm să verifici modelul, mărimea și caracteristicile.'}</p><Link to="/solicita-consultatie">{ru?'Получить консультацию':'Solicită consultație'}<ArrowRight size={16}/></Link></div>
+     {topProduct&&<Link className="opgh-feature" to={'/produs/'+encodeURIComponent(topProduct.id)}><div className="opgh-feature-header">{ru?'Товар из категории':'Produs din categorie'}<ArrowRight size={17}/></div><div className="opgh-feature-inner"><img src={topProduct.image} alt={ru?topProduct.nameRu:topProduct.nameRo}/><div><span>SKU: {topProduct.id}</span><h4>{ru?topProduct.nameRu:topProduct.nameRo}</h4><b>{formatPrice(topProduct.price)}</b></div></div></Link>}
+    </aside>
+   </section>
+   <section className="opgh-catalog" id="produse"><div className="opgh-section-title"><div><span className="opgh-overline">02 / ORTOMED</span><h2>{ru?'Подходящие товары':'Produse din această categorie'}</h2><p>{ru?'Актуальные названия и коды из каталога ORTOMED.':'Denumiri și coduri SKU din catalogul ORTOMED.'}</p></div><Link to={'/produse?category='+encodeURIComponent(category.id)}>{ru?'Весь ассортимент':'Vezi toate produsele'}<ArrowRight size={17}/></Link></div><div className="opgh-products">{items.length?items.slice(0,4).map((p:Product)=><Link key={p.id} className="opgh-product" to={'/produs/'+encodeURIComponent(p.id)}><img loading="lazy" src={p.image} alt={ru?p.nameRu:p.nameRo}/><div className="opgh-product-text"><span className="opgh-sku">SKU: {p.id}</span><h3>{ru?p.nameRu:p.nameRo}</h3><div className="opgh-product-bottom"><b>{formatPrice(p.price)}</b><span><ArrowRight size={17}/></span></div></div></Link>):<div className="opgh-empty"><PackageSearch size={28}/>{ru?'Товаров пока нет':'Momentan nu sunt produse'}</div>}</div></section>
+   <section className="opgh-faq-section" id="intrebari"><div className="opgh-sectionhead"><span className="opgh-overline">03 / FAQ</span><h2>{ru?'Частые вопросы':'Întrebări frecvente'}</h2></div><div className="opgh-faq">{profile.faq.map(([q,a],i)=><div key={i} className={'opgh-faq-item '+(open===i?'is-open':'')}><button type="button" aria-expanded={open===i} onClick={()=>setOpen(open===i?null:i)}>{tr(q,ru)}<ChevronDown size={18}/></button>{open===i&&<p>{tr(a,ru)}</p>}</div>)}</div></section>
+   <div className="opgh-last-cta"><div><strong>{ru?'Выберите изделие с уверенностью':'Alege produsul cu încredere'}</strong><p>{ru?'Сравните характеристики и уточните размер перед заказом.':'Compară caracteristicile și verifică mărimea înainte de comandă.'}</p></div><Link to="/solicita-consultatie">{ru?'Связаться с ORTOMED':'Contactează ORTOMED'}<ArrowRight size={17}/></Link></div>
+   <p className="opgh-disclaimer">{ru?'Информация носит ознакомительный характер и не заменяет консультацию специалиста.':'Informațiile au caracter orientativ și nu înlocuiesc consultația specialistului.'}</p>
+  </div>
+ </main>;
 }

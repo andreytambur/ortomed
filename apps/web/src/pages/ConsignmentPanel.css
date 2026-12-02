@@ -1,0 +1,143 @@
+.oc-wrap{font-family:inherit;color:#073c78;display:grid;gap:19px}.oc-head{display:flex;justify-content:space-between;align-items:flex-start;gap:15px}.oc-head h2{margin:0 0 7px;font-size:26px;color:#003778}.oc-head p{margin:0;color:#6783a2;line-height:1.5}.oc-warning{display:flex;gap:12px;padding:16px;border:1px solid #f1cc87;border-radius:12px;background:#fff7e7;color:#795100;font-size:14px;line-height:1.55}.oc-warning svg{flex-shrink:0}.oc-toolbar{border:1px solid #d6e9f7;border-radius:13px;padding:16px;background:#fff;display:grid;gap:15px}.oc-toolbar>label{max-width:520px}.oc-wrap label{font-size:13px;font-weight:700;display:grid;gap:7px}.oc-wrap input,.oc-wrap select,.oc-wrap textarea{box-sizing:border-box;width:100%;border-radius:9px;border:1px solid #c7dded;background:#fff;color:#073c78;padding:12px;font:inherit;min-height:44px}.oc-wrap textarea{min-height:78px;resize:vertical}.oc-actions{display:flex;gap:8px;flex-wrap:wrap}.oc-actions button,.oc-secondary{background:#fff;color:#005789;border:1px solid #b6d9ec;border-radius:9px;padding:11px 15px;cursor:pointer;font-weight:700;display:inline-flex;align-items:center;gap:7px}.oc-actions .oc-active,.oc-primary{background:linear-gradient(100deg,#07517e,#00acc0)!important;color:white!important;border:0!important}.oc-metrics{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px}.oc-metrics>div{border:1px solid #d4e8f5;background:#f2faff;padding:16px;border-radius:12px;min-width:0}.oc-metrics span{display:block;color:#6486a3;font-size:12px;margin-bottom:10px}.oc-metrics strong{display:block;font-size:20px;overflow-wrap:anywhere;color:#003b7a}.oc-metrics .oc-red{color:#b44435}.oc-hint{color:#64809b;font-size:13px;line-height:1.5;margin:0}.oc-card{background:#fff;border:1px solid #d9e7f3;border-radius:15px;padding:22px;display:grid;gap:18px}.oc-card h3{display:flex;align-items:center;gap:10px;margin:0;font-size:21px;color:#003d80}.oc-form-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:15px}.oc-full{max-width:900px}.oc-primary{border-radius:9px;padding:13px 18px;display:inline-flex;align-items:center;justify-content:center;gap:8px;cursor:pointer;font-weight:700;justify-self:start}.oc-primary:disabled{opacity:.5;cursor:not-allowed}.oc-scroll{overflow:auto;border:1px solid #dae9f4;border-radius:10px}.oc-scroll table{width:100%;border-collapse:collapse;font-size:13px;min-width:660px}.oc-scroll th{background:#edf7fc;text-align:left;color:#446b94;font-weight:700;padding:13px}.oc-scroll td{padding:13px;border-top:1px solid #e4eef6;vertical-align:middle}.oc-icon{border:0;background:#fff;color:#b44;cursor:pointer}.oc-total{display:flex;justify-content:flex-end;gap:12px;margin:0}.oc-error{background:#fff0ee;border:1px solid #f0b7b1;border-radius:9px;padding:12px;color:#a32620}.oc-dates{display:flex;gap:15px;flex-wrap:wrap}.oc-foot{display:flex;justify-content:space-between;gap:12px;color:#718ba2;font-size:12px;line-height:1.5}.oc-foot span:first-child{display:flex;gap:8px}.oc-empty{padding:30px;border:1px solid #d6e9f7;border-radius:13px}.oc-wrap button:hover:not(:disabled){filter:brightness(.96)}@media(max-width:1100px){.oc-metrics{grid-template-columns:repeat(3,minmax(0,1fr))}}@media(max-width:720px){.oc-head{flex-direction:column}.oc-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}.oc-form-grid{grid-template-columns:1fr}.oc-card{padding:15px}.oc-foot{flex-direction:column}}
+
+
+/* ORTOMED 08.33.1 — isolated responsive actions and buttons.
+   Prevent inherited admin button styles from causing tab collisions. */
+.oc-wrap, .oc-wrap * { box-sizing: border-box; }
+.oc-wrap { min-width: 0; width: 100%; }
+.oc-wrap .oc-toolbar, .oc-wrap .oc-card { min-width: 0; max-width: 100%; }
+.oc-wrap .oc-actions {
+  display: grid !important;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px !important;
+  width: 100%;
+  align-items: stretch;
+}
+.oc-wrap .oc-actions > button {
+  position: static !important;
+  transform: none !important;
+  inset: auto !important;
+  margin: 0 !important;
+  width: 100% !important;
+  max-width: 100%;
+  min-width: 0;
+  min-height: 46px;
+  height: auto !important;
+  display: flex !important;
+  justify-content: center;
+  align-items: center;
+  text-align: center;
+  white-space: normal !important;
+  overflow-wrap: anywhere;
+  line-height: 1.3;
+  padding: 11px 12px !important;
+  border-radius: 9px;
+  font-size: 14px;
+}
+.oc-wrap .oc-head > button,
+.oc-wrap .oc-card > button.oc-primary,
+.oc-wrap .oc-card > button.oc-secondary {
+  position: static !important;
+  transform: none !important;
+  margin: 0;
+  max-width: 100%;
+  white-space: normal;
+  line-height: 1.35;
+  text-align: center;
+  min-height: 44px;
+  flex-shrink: 0;
+}
+.oc-wrap button svg { flex: 0 0 auto; }
+@media (min-width: 1280px) {
+  .oc-wrap .oc-actions { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+}
+@media (max-width: 760px) {
+  .oc-wrap .oc-actions { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px !important; }
+  .oc-wrap .oc-actions > button { font-size: 13px; padding: 10px 7px !important; }
+  .oc-wrap .oc-head { flex-wrap: wrap; }
+}
+@media (max-width: 400px) {
+  .oc-wrap .oc-actions { grid-template-columns: 1fr 1fr; }
+}
+
+/* ORTOMED 08.33.2 — force partner picker and tabs onto separate full-width rows. */
+.oc-wrap .oc-toolbar {
+  display: grid !important;
+  grid-template-columns: minmax(0, 1fr) !important;
+  grid-template-rows: auto auto !important;
+  align-items: stretch !important;
+  justify-content: stretch !important;
+  gap: 16px !important;
+  width: 100% !important;
+}
+.oc-wrap .oc-toolbar > label {
+  display: grid !important;
+  width: min(100%, 380px) !important;
+  max-width: 100% !important;
+  min-width: 0 !important;
+  margin: 0 !important;
+}
+.oc-wrap .oc-toolbar > .oc-actions {
+  display: grid !important;
+  width: 100% !important;
+  max-width: 100% !important;
+  min-width: 0 !important;
+  grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+  grid-auto-flow: row !important;
+  flex: none !important;
+  align-self: stretch !important;
+  justify-self: stretch !important;
+  gap: 10px !important;
+}
+.oc-wrap .oc-toolbar .oc-actions > button {
+  box-sizing: border-box !important;
+  width: 100% !important;
+  min-width: 0 !important;
+  max-width: 100% !important;
+  flex: none !important;
+  white-space: normal !important;
+  word-break: normal !important;
+  overflow-wrap: break-word !important;
+  text-overflow: clip !important;
+  overflow: visible !important;
+  min-height: 46px !important;
+  padding: 10px 12px !important;
+  line-height: 1.25 !important;
+  font-size: 14px !important;
+  border-radius: 9px !important;
+}
+@media (min-width: 1150px) {
+  .oc-wrap .oc-toolbar > .oc-actions { grid-template-columns: repeat(6, minmax(0, 1fr)) !important; }
+}
+@media (max-width: 700px) {
+  .oc-wrap .oc-toolbar > .oc-actions { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }
+  .oc-wrap .oc-toolbar .oc-actions > button { font-size: 13px !important; }
+}
+
+/* 08.34.4: separate visible per-size availability and multi-size consignment entry. */
+.oc-stock-panel{border:1px solid #cbe6f3;background:#f1faff;border-radius:13px;padding:18px;display:grid;gap:15px;min-width:0}
+.oc-stock-heading{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap}
+.oc-stock-heading>div{display:grid;gap:5px}.oc-stock-heading strong{font-size:16px;color:#003b77}.oc-stock-heading small{font-size:12px;font-weight:400;color:#557997}
+.oc-stock-total{background:#daf6f7;color:#006279;font-weight:750;padding:9px 12px;border-radius:8px;font-size:13px}
+.oc-stock-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(155px,1fr));gap:12px}
+.oc-stock-size{display:grid!important;gap:8px!important;background:#fff;border:1px solid #cfe3f1;border-radius:11px;padding:13px;min-width:0}
+.oc-stock-name{font-weight:800;color:#074275}.oc-stock-number{font-size:23px;font-weight:800;color:#073b77}.oc-stock-meta{font-size:12px;color:#64809b;font-weight:400}.oc-stock-input-label{font-size:12px;font-weight:700;color:#275b7d}.oc-stock-size input{height:44px;min-height:44px;font-size:16px}
+.oc-stock-zero{opacity:.67;background:#f7f9fb}.oc-stock-unallocated{border:1px solid #f3cb8a;border-radius:10px;background:#fff9ee;padding:14px;color:#795100}.oc-stock-unallocated p{font-size:13px;line-height:1.5}.oc-stock-unallocated button{margin-top:4px}
+@media(max-width:650px){.oc-stock-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.oc-stock-panel{padding:12px}}
+
+/* ORTOMED 08.34.5 — multi-SKU consignment act preview and print */
+.oc-draft-hint{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:12px 14px;border-radius:10px;background:#edf8fd;color:#07517e;font-size:13px}.oc-draft-hint span{color:#547792}.oc-act-buttons{display:flex;flex-wrap:wrap;gap:12px;align-items:center}.oc-doc-list{display:grid;gap:10px;padding:14px;border-radius:10px;background:#edf8fd}.oc-doc-list>div{display:flex;flex-wrap:wrap;gap:8px}.oc-success{color:#087448;background:#e8f8ef;padding:12px;border-radius:10px}.oc-act-overlay{position:fixed;inset:0;z-index:99999;background:rgba(0,25,49,.65);overflow:auto;padding:28px;display:flex;align-items:flex-start;justify-content:center}.oc-act-dialog{background:#f4f8fc;border-radius:14px;width:min(100%,980px);max-height:calc(100vh - 56px);overflow:auto;box-shadow:0 20px 65px #001d3555}.oc-act-tools{position:sticky;top:0;z-index:2;display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;padding:14px 18px;background:white;border-bottom:1px solid #dcebf5}.oc-act-tools>div{display:flex;gap:8px;flex-wrap:wrap}.oc-act-paper{background:white;color:#133c63;margin:20px auto;padding:36px 42px;max-width:794px;min-height:1050px;font-family:Arial,sans-serif;font-size:13px;line-height:1.5;box-shadow:0 3px 18px #073c7820}.oc-act-header{display:flex;justify-content:space-between;gap:22px;align-items:start;border-bottom:3px solid #00a4b9;padding-bottom:19px;margin-bottom:22px}.oc-act-header h2{font-size:21px;margin:0 0 6px;color:#073c78}.oc-act-header p{margin:2px 0;text-align:right}.oc-act-brand{font-size:29px;font-weight:900;letter-spacing:-1.4px;color:#073c78}.oc-act-brand span{color:#00a6bd}.oc-act-header small{font-size:10px;letter-spacing:1px}.oc-act-parties{display:grid;grid-template-columns:1fr 1fr;gap:15px;margin:22px 0}.oc-act-parties>div{border:1px solid #d3e6f4;border-radius:9px;padding:14px;display:grid;gap:5px}.oc-act-parties b{color:#00a0b5}.oc-act-parties strong{font-size:14px}.oc-act-table{width:100%;border-collapse:collapse;margin-top:17px;font-size:12px}.oc-act-table th{background:#e9f7fb;color:#073c78;text-align:left;padding:9px 7px;border:1px solid #d4e7f3}.oc-act-table td{border:1px solid #d4e7f3;padding:9px 7px;vertical-align:top}.oc-act-table td div{color:#52738c}.oc-act-totals{display:flex;justify-content:space-between;gap:15px;padding:16px 4px;border-bottom:1px solid #cce5f0}.oc-act-note{white-space:pre-wrap}.oc-act-disclaimer{font-size:11px;color:#536b80;margin:26px 0}.oc-act-signatures{display:grid;grid-template-columns:1fr 1fr;gap:30px;margin-top:45px}.oc-act-signatures>div{border-top:1px solid #cbdce9;padding-top:12px}.oc-act-signatures p{margin:12px 0}.oc-act-draft{background:#fff2d9;color:#875200;border:1px solid #edcf9a;padding:9px;margin:18px 0;font-weight:700;text-align:center}@media(max-width:700px){.oc-act-overlay{padding:8px}.oc-act-dialog{max-height:calc(100vh - 16px)}.oc-act-paper{padding:18px;margin:8px;min-height:unset}.oc-act-header,.oc-act-parties,.oc-act-signatures{gap:10px}.oc-act-header h2{font-size:15px}.oc-act-brand{font-size:19px}.oc-act-table{font-size:10px}}
+@media print{@page{size:A4 portrait;margin:12mm}body *{visibility:hidden!important}.oc-act-overlay,.oc-act-overlay .oc-act-paper,.oc-act-overlay .oc-act-paper *{visibility:visible!important}.oc-act-overlay{position:absolute!important;inset:0!important;display:block!important;background:white!important;padding:0!important;overflow:visible!important}.oc-act-dialog{max-height:none!important;overflow:visible!important;width:100%!important;box-shadow:none!important;background:white!important}.oc-act-tools{display:none!important}.oc-act-paper{max-width:none!important;width:100%!important;min-height:0!important;margin:0!important;padding:0!important;box-shadow:none!important;print-color-adjust:exact;-webkit-print-color-adjust:exact}.oc-act-table tr{break-inside:avoid}.oc-act-signatures{break-inside:avoid}}
+
+/* 08.36: two-stage shipment and receipt */
+.oc-wrap .oc-actions{grid-template-columns:repeat(4,minmax(0,1fr))!important}
+.oc-transit-note{background:#ecf8ff;border:1px solid #b9e3f5;border-radius:12px;padding:12px 16px;display:flex;gap:10px;flex-wrap:wrap;font-size:13px;color:#164d76}
+.oc-pending{border:1px solid #cfe3ef;border-radius:12px;padding:16px;display:flex;align-items:center;justify-content:space-between;gap:16px;background:#f8fcff}
+.oc-pending small{display:block;color:#627f97;margin-top:5px}
+.oc-pending ul{margin:9px 0 0;padding-left:19px;font-size:13px}
+.oc-pending-actions{display:flex;flex-wrap:wrap;gap:9px}
+@media(min-width:1450px){.oc-wrap .oc-actions{grid-template-columns:repeat(7,minmax(0,1fr))!important}}
+@media(max-width:900px){.oc-wrap .oc-actions{grid-template-columns:repeat(3,minmax(0,1fr))!important}.oc-pending{flex-direction:column;align-items:stretch}}
+@media(max-width:540px){.oc-wrap .oc-actions{grid-template-columns:repeat(2,minmax(0,1fr))!important}}
+
+.oc-partner-notifications{display:flex;align-items:center;justify-content:space-between;gap:15px;background:#f3fbfd;border:1px solid #d3edf4;padding:11px 15px;border-radius:12px;margin:12px 0;position:relative;z-index:9}.oc-partner-notifications span{display:flex;flex-direction:column;gap:3px}.oc-partner-notifications strong{font-size:13px;color:#12516a}.oc-partner-notifications small{font-size:11px;color:#6c8491}

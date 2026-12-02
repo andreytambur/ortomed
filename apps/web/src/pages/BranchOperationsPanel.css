@@ -3,3 +3,18 @@
 .ob-order-buttons{display:flex;gap:10px;flex-wrap:wrap}
 
 .ob-order-address{margin:12px 0;padding:10px;border-radius:8px;background:#f5f9fb;line-height:1.6;overflow-wrap:anywhere}
+
+/* Return-to-central module: scoped to branch operations */
+.ob-box h3:has(svg){display:flex;align-items:center;gap:10px}
+.ob-return-form{display:grid;gap:18px;margin-top:22px;min-width:0}
+.ob-return-form label{display:grid;gap:7px;font-weight:700;font-size:14px;min-width:0}
+.ob-return-form select,.ob-return-form textarea,.ob-return-form input{border:1px solid #bfd9eb;border-radius:9px;padding:11px 13px;color:#07346c;background:white;font:inherit;min-width:0;width:100%;box-sizing:border-box}
+.ob-return-product{max-width:650px}
+.ob-return-table{border:1px solid #d4e5f3;border-radius:12px;overflow-x:auto}
+.ob-return-head,.ob-return-row{display:grid;grid-template-columns:minmax(65px,.5fr) repeat(3,minmax(105px,1fr)) minmax(160px,1.4fr);min-width:650px;align-items:center;gap:12px;padding:12px 16px}
+.ob-return-head{background:#edf6fc;color:#477092;font-size:13px;font-weight:700}
+.ob-return-row{border-top:1px solid #e2edf6}
+.ob-return-row input{max-width:155px}
+.ob-return-footer{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;background:#edf8fb;border-radius:10px;padding:16px}
+.ob-return-info{margin-top:20px;padding:13px 16px;color:#5d7d9b;background:#f2f8fc;border-radius:9px;line-height:1.5}
+@media(max-width:640px){.ob-return-footer{align-items:stretch;flex-direction:column}.ob-return-footer button{justify-content:center}}

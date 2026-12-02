@@ -1,67 +1,49 @@
-/* ORTOMED 08.25 — independent styles for ALL patient-guide category pages.
-   Must not depend on PatientGuideHome.css, which belongs to the redesigned landing page. */
-.opgh{--g-navy:#073a74;--g-ink:#0b3569;--g-teal:#00a9bd;--g-blue:#09659b;--g-line:#d8e8f3;--g-muted:#6786a5;--g-soft:#eef8fd;font-family:inherit;color:var(--g-ink);background:#fff;min-height:70vh;font-size:15px;line-height:1.55}
-.opgh *, .opgh *::before,.opgh *::after{box-sizing:border-box}
-.opgh h1,.opgh h2,.opgh h3,.opgh p{margin:0}
-.opgh a{color:inherit;text-decoration:none}
+/* ORTOMED 08.30: compact editorial category guide; locally scoped rules */
+.opgh{--ink:#073d78;--navy:#063869;--teal:#00abc2;--soft:#eef7fc;--stroke:#d9e8f2;--muted:#627e99;color:var(--ink);font:inherit;background:#fff;font-size:15px;line-height:1.55;min-width:0}
+.opgh,.opgh *,.opgh *:before,.opgh *:after{box-sizing:border-box}
+.opgh h1,.opgh h2,.opgh h3,.opgh h4,.opgh p{margin:0}
+.opgh a{text-decoration:none;color:inherit}
 .opgh button{font:inherit;cursor:pointer}
-.opgh-container{width:min(1280px,calc(100% - 64px));margin-inline:auto}
-.opgh-breadcrumb{display:flex;gap:9px;align-items:center;padding-block:24px;color:#6282a3;font-size:13px;flex-wrap:wrap}
-.opgh-breadcrumb a:hover{color:#00a0b5}
-.opgh-detail-hero{background:linear-gradient(112deg,#f7fbff,#e5f4fc 54%,#ccecf6);border-top:1px solid #e2eef6;overflow:hidden;position:relative}
-.opgh-detail-hero::before{content:"";position:absolute;right:-8%;top:-50%;height:620px;width:700px;border:1px solid #ffffff80;border-radius:50%;box-shadow:0 0 0 70px #ffffff20,0 0 0 140px #ffffff16;pointer-events:none}
-.opgh-detail-inner{min-height:390px;display:grid;grid-template-columns:minmax(0,1.15fr) minmax(300px,.85fr);gap:48px;align-items:center;padding-block:36px 38px;position:relative}
-.opgh-detail-inner>div:first-child{max-width:695px;position:relative;z-index:1}
-.opgh-eyebrow{display:inline-flex;align-items:center;gap:10px;color:#008eaa;font-size:12px;letter-spacing:.1em;font-weight:800;text-transform:uppercase;margin-bottom:17px}
-.opgh-detail-inner h1{font-size:clamp(35px,4.2vw,59px);line-height:1.07;letter-spacing:-.042em;font-weight:850;color:#073a74;margin-bottom:20px}
-.opgh-detail-inner p{font-size:17px;line-height:1.7;max-width:620px;color:#3d668a;margin-bottom:27px}
-.opgh-primary{display:inline-flex;align-items:center;justify-content:center;gap:12px;background:linear-gradient(110deg,#005486,#00b4c4);border:1px solid transparent;border-radius:10px;padding:13px 21px;color:white!important;font-size:14px;font-weight:760;box-shadow:0 10px 18px #087da324;transition:transform .2s,box-shadow .2s}
-.opgh-primary:hover{transform:translateY(-2px);box-shadow:0 13px 24px #087da332}
-.opgh-detail-inner>img{width:100%;max-width:475px;height:315px;object-fit:contain;justify-self:center;border-radius:22px;background:linear-gradient(145deg,#ffffffd9,#c4e9f6);box-shadow:0 20px 60px #24648b1b;border:1px solid #ffffffa8;padding:18px;position:relative;z-index:1}
-.opgh-inpage{background:#fff;border-bottom:1px solid #dfebf5;box-shadow:0 5px 20px #12395b09;position:sticky;top:0;z-index:4}
-.opgh-inpage>.opgh-container{display:flex;align-items:center;gap:35px;min-height:64px;overflow-x:auto;scrollbar-width:thin}
-.opgh-inpage a{display:inline-flex;height:64px;align-items:center;border-bottom:3px solid transparent;white-space:nowrap;color:#406993;font-size:14px;font-weight:750}
-.opgh-inpage a:hover,.opgh-inpage a:focus-visible{color:#008ea9;border-color:#00a9bd}
-.opgh-section{padding-block:64px 72px;scroll-margin-top:75px}
-.opgh-kicker{display:block;font-size:12px;letter-spacing:.12em;color:#009aaf;font-weight:800;margin-bottom:9px}
-.opgh-section h2{font-size:clamp(27px,2.8vw,38px);line-height:1.15;letter-spacing:-.03em;color:#073b76;margin-bottom:28px;font-weight:820}
-.opgh-steps{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px}
-.opgh-steps article{position:relative;display:flex;flex-direction:column;align-items:flex-start;gap:16px;background:white;border:1px solid #d9e9f3;border-radius:16px;padding:27px 26px;box-shadow:0 8px 23px #1f59790b;min-height:206px;transition:transform .2s,border-color .2s}
-.opgh-steps article:hover{transform:translateY(-3px);border-color:#a5dfea}
-.opgh-steps article>svg{color:#00a3b5;background:#e9f9fc;padding:12px;width:49px;height:49px;border-radius:13px;flex:none}
-.opgh-steps article>strong{position:absolute;top:25px;right:25px;color:#d7eaf3;font-size:26px;font-weight:850;letter-spacing:-.05em}
-.opgh-steps article>p{font-size:15px;color:#315b7e;line-height:1.65;font-weight:600}
-.opgh-soft{background:linear-gradient(180deg,#f2faff,#f7fbff);border-block:1px solid #e9f2f8;scroll-margin-top:75px}
-.opgh-medical{margin-top:28px;display:flex;align-items:flex-start;gap:12px;background:#eaf7fe;border:1px solid #cce8f5;border-radius:12px;color:#3c698c;padding:18px 20px}
-.opgh-medical svg{flex:none;color:#008fad}
-.opgh-medical p{font-size:13px;line-height:1.65}
-.opgh-muted{margin-top:-16px!important;margin-bottom:28px!important;color:var(--g-muted);font-size:14px}
-.opgh-products{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:17px}
-.opgh-product{display:flex;flex-direction:column;min-width:0;background:white;border:1px solid #d8e8f3;border-radius:15px;overflow:hidden;box-shadow:0 8px 20px #0b4c7710;transition:transform .2s,box-shadow .2s}
-.opgh-product:hover{transform:translateY(-4px);box-shadow:0 15px 29px #0b4c771d}
-.opgh-product>img{height:200px;width:100%;object-fit:contain;background:#f2f9fc;padding:10px}
-.opgh-product>div{padding:17px;display:flex;flex-direction:column;flex:1;align-items:flex-start;gap:12px}
-.opgh-sku{display:inline-flex;background:#e8f7fd;border:1px solid #b9e5f4;border-radius:7px;padding:6px 9px;font-size:13px;font-weight:800;color:#06537c;letter-spacing:.02em;overflow-wrap:anywhere}
-.opgh-product h3{font-size:15px;line-height:1.5;color:#073a74;font-weight:750;flex:1}
-.opgh-product b{font-size:20px;font-weight:850;color:#073a74}
-.opgh-explore{width:100%;display:flex;justify-content:center;align-items:center;gap:8px;background:linear-gradient(110deg,#005486,#00aebb);color:white;border-radius:8px;padding:10px 12px;font-weight:760;font-size:13px}
-.opgh-empty{grid-column:1/-1;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:10px;background:white;border:1px dashed #b8d8e9;border-radius:13px;padding:42px;color:#6887a5}
-.opgh-secondary{margin-top:24px;display:inline-flex;align-items:center;gap:9px;color:#007f9e!important;font-weight:750;border:1px solid #a5daea;background:white;padding:12px 18px;border-radius:9px;font-size:14px}
-.opgh-secondary:hover{background:#e9f8fc}
-.opgh-faq{max-width:1050px;display:grid;gap:10px}
-.opgh-faq article{border:1px solid #d9e7f2;border-radius:12px;background:#fff;overflow:hidden}
-.opgh-faq button{border:0;width:100%;padding:18px 21px;background:#fff;display:flex;align-items:center;justify-content:space-between;gap:15px;color:#0b3e76;font-weight:760;text-align:left}
-.opgh-faq button:hover{background:#f5fbfe}
-.opgh-faq button svg{flex:none;color:#00a4b7;transition:transform .2s}
-.opgh-rotate{transform:rotate(180deg)}
-.opgh-faq article>p{padding:0 21px 21px;color:#577a99;font-size:14px;line-height:1.7}
-.opgh-contact{margin-block:4px 25px;display:flex;align-items:center;gap:21px;border-radius:17px;padding:29px 34px;background:linear-gradient(105deg,#073d73,#006c98 62%,#00afbf);color:white;box-shadow:0 14px 28px #0a719c24}
-.opgh-contact>svg{flex:none;width:56px;height:56px;padding:12px;background:#ffffff1e;border-radius:13px}
-.opgh-contact>div{flex:1}
-.opgh-contact h2{font-size:23px;line-height:1.3;letter-spacing:-.02em;font-weight:800;margin-bottom:5px;color:white}
-.opgh-contact p{font-size:14px;color:#e3f5fc}
-.opgh-contact .opgh-primary{background:white;color:#05658b!important;box-shadow:none;white-space:nowrap}
-.opgh-bottom-note{margin-block:0 45px;background:#f7fafc;border-color:#e2ecf3}
-@media(max-width:1050px){.opgh-products{grid-template-columns:repeat(3,minmax(0,1fr))}.opgh-detail-inner{gap:25px}.opgh-detail-inner h1{font-size:43px}}
-@media(max-width:780px){.opgh-container{width:calc(100% - 32px)}.opgh-detail-inner{grid-template-columns:1fr;padding-block:32px;gap:20px}.opgh-detail-inner>img{width:min(100%,460px);height:260px}.opgh-detail-inner h1{font-size:38px}.opgh-detail-inner p{font-size:15px}.opgh-steps{grid-template-columns:1fr}.opgh-steps article{min-height:0}.opgh-products{grid-template-columns:repeat(2,minmax(0,1fr))}.opgh-section{padding-block:45px 52px}.opgh-contact{flex-wrap:wrap;padding:24px}.opgh-contact>div{flex:1 1 75%}.opgh-contact .opgh-primary{width:100%}.opgh-inpage>.opgh-container{gap:24px}}
-@media(max-width:460px){.opgh-detail-inner h1{font-size:33px}.opgh-detail-inner>img{height:225px}.opgh-products{grid-template-columns:1fr}.opgh-product>img{height:235px}.opgh-contact h2{font-size:20px}.opgh-section h2{font-size:26px}.opgh-inpage a{font-size:13px}}
+.opgh-shell{width:min(1210px,calc(100% - 56px));margin:0 auto}
+.opgh-breadcrumb{display:flex;align-items:center;gap:8px;color:#718aa2;font-size:12px;padding:18px 0 20px;flex-wrap:wrap}
+.opgh-breadcrumb a:hover{color:var(--teal)}
+.opgh-hero{display:grid;grid-template-columns:1.15fr .85fr;min-height:310px;border-radius:18px;overflow:hidden;background:linear-gradient(115deg,#f5fbfe 0%,#e6f6fc 60%,#cfeef8 100%);border:1px solid #e1eff8}
+.opgh-hero-copy{padding:33px 38px 23px;display:flex;flex-direction:column;align-items:flex-start;justify-content:center;position:relative;z-index:1}
+.opgh-eyebrow{display:inline-flex;align-items:center;gap:9px;font-weight:800;letter-spacing:.07em;font-size:11px;color:#008fa8;text-transform:uppercase}
+.opgh-dot{width:4px;height:4px;border-radius:50%;background:currentColor;opacity:.45}
+.opgh-hero h1{font-size:clamp(29px,3vw,43px);line-height:1.13;font-weight:850;letter-spacing:-.035em;max-width:600px;margin:12px 0 11px}
+.opgh-hero-copy>p{color:#365f80;font-size:15px;line-height:1.65;max-width:590px}
+.opgh-hero-actions{display:flex;gap:17px;align-items:center;flex-wrap:wrap;margin-top:20px}
+.opgh-primary{background:linear-gradient(102deg,#006094,#00b1c4);border-radius:9px;color:white!important;font-weight:750;padding:11px 18px;display:inline-flex;align-items:center;gap:10px;box-shadow:0 6px 12px #007ba516;font-size:13px}
+.opgh-primary:hover{filter:brightness(.96)}
+.opgh-link-button{display:inline-flex;gap:5px;align-items:center;color:#006a98!important;font-weight:750;font-size:13px}
+.opgh-hero-meta{display:flex;gap:18px;flex-wrap:wrap;margin-top:23px;font-size:12px;color:#547691;font-weight:600}
+.opgh-hero-meta span{display:flex;gap:6px;align-items:center}.opgh-hero-meta svg{color:#03a5b7}
+.opgh-hero-photo{position:relative;min-width:0;min-height:300px;display:flex;align-items:center;justify-content:center;overflow:hidden}
+.opgh-hero-photo:before{content:"";position:absolute;width:420px;height:420px;left:50%;top:50%;transform:translate(-50%,-50%);border-radius:100%;background:radial-gradient(circle,#fff 0,#e0f7fe 58%,#d3eefa 72%,transparent 73%)}
+.opgh-hero-photo img{position:relative;width:80%;max-width:390px;height:275px;object-fit:contain;filter:drop-shadow(0 15px 19px #003e6417)}
+.opgh-photo-stamp{position:absolute;right:21px;bottom:17px;background:#ffffffdf;border:1px solid #ffffffdb;border-radius:30px;backdrop-filter:blur(8px);padding:6px 10px;font-size:11px;color:#0d4a7b;font-weight:900;letter-spacing:.07em}.opgh-photo-stamp span{color:#04adbe}
+.opgh-jump{display:flex;gap:30px;align-items:center;min-height:51px;border-bottom:1px solid var(--stroke);font-size:13px;font-weight:700;margin-bottom:32px}
+.opgh-jump span{font-size:11px;color:#819bb2;letter-spacing:.05em;text-transform:uppercase;margin-right:5px}.opgh-jump a:hover{color:#00a2ba}
+.opgh-content{display:grid;grid-template-columns:minmax(0,1fr) 305px;gap:28px;align-items:start;margin-bottom:34px}
+.opgh-main,.opgh-side{min-width:0}.opgh-sectionhead{margin-bottom:19px}.opgh-overline{color:#0099af;font-weight:850;letter-spacing:.1em;font-size:11px}
+.opgh-sectionhead h2,.opgh-section-title h2{font-size:clamp(23px,2.2vw,28px);letter-spacing:-.025em;line-height:1.25;margin:7px 0 6px;color:var(--navy)}
+.opgh-sectionhead p,.opgh-section-title p{color:var(--muted);font-size:13px}
+.opgh-tabs{display:flex;gap:7px;border-bottom:1px solid var(--stroke);padding:0 0 9px;flex-wrap:wrap}
+.opgh-tabs button{border:1px solid transparent;display:flex;gap:8px;align-items:center;background:#f3f8fb;color:#315e82;padding:10px 14px;border-radius:9px;font-weight:750;font-size:13px;transition:.15s}
+.opgh-tabs button:hover{background:#e7f5fa}.opgh-tabs button.is-active{background:#e1f7fb;border-color:#99dce7;color:#007c9f}
+.opgh-tab-body{border:1px solid var(--stroke);border-radius:12px;background:#fff;margin-top:12px;overflow:hidden}
+.opgh-tab-body h3{font-size:17px;font-weight:800;margin:16px 21px 3px}
+.opgh-point{display:flex;align-items:center;gap:16px;padding:14px 20px;border-top:1px solid #eaf0f6;min-height:63px}.opgh-point:first-child{border-top:0}
+.opgh-point-number{font-size:13px;color:#01a6bd;font-weight:900;letter-spacing:.04em}.opgh-point p{flex:1;font-size:14px;color:#234c72}.opgh-point svg{color:#08a6b7;flex:none}
+.opgh-notice{display:flex;gap:12px;align-items:flex-start;padding:12px 16px;margin-top:13px;border-radius:9px;background:#ecf8fd;border:1px solid #d5edf6;color:#496b85;font-size:12px}.opgh-notice svg{flex:none;color:#00a4bc;margin-top:1px}
+.opgh-side-help{border-radius:13px;background:linear-gradient(138deg,#064878,#008eaa);color:white;padding:21px 21px 20px;box-shadow:0 10px 27px #034d7d13}.opgh-side-ico{display:inline-flex;padding:9px;background:#ffffff22;border-radius:9px;margin-bottom:11px}.opgh-side-help h3{font-size:19px;line-height:1.2;font-weight:850}.opgh-side-help p{font-size:13px;color:#e4f8fc;line-height:1.55;margin:10px 0 15px}.opgh-side-help a{display:flex;align-items:center;justify-content:space-between;background:white;color:#075c88;font-weight:800;border-radius:9px;padding:10px 12px;font-size:12px}
+.opgh-feature{display:block;border:1px solid var(--stroke);border-radius:12px;margin-top:13px;overflow:hidden}.opgh-feature-header{padding:12px 14px;background:#f3f9fd;display:flex;align-items:center;justify-content:space-between;color:#376587;font-size:12px;font-weight:800}.opgh-feature-inner{padding:12px;display:grid;grid-template-columns:95px minmax(0,1fr);gap:12px;align-items:center}.opgh-feature-inner img{width:95px;height:92px;object-fit:contain;background:#f5fafc;border-radius:7px}.opgh-feature-inner span{color:#0b91b0;font-size:11px;font-weight:800}.opgh-feature-inner h4{font-size:12px;line-height:1.4;margin:5px 0 6px}.opgh-feature-inner b{font-size:15px;color:#063b73}
+.opgh-catalog{background:#f5fafd;border-radius:15px;border:1px solid #e4f0f6;padding:24px;margin-bottom:33px}.opgh-section-title{display:flex;justify-content:space-between;align-items:end;gap:20px;margin-bottom:18px}.opgh-section-title>a{display:flex;align-items:center;gap:7px;color:#007d9f;font-size:13px;white-space:nowrap;font-weight:800;margin-bottom:7px}
+.opgh-products{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:13px}.opgh-product{background:white;border:1px solid var(--stroke);border-radius:11px;overflow:hidden;min-width:0;transition:.17s}.opgh-product:hover{transform:translateY(-2px);box-shadow:0 8px 20px #065c7b14}.opgh-product>img{height:150px;width:100%;object-fit:contain;background:#f3f8fb;display:block}.opgh-product-text{padding:12px}.opgh-sku{display:inline-block;background:#ebf6fb;color:#065684;border-radius:6px;padding:3px 7px;font-size:11px;font-weight:800}.opgh-product h3{font-size:13px;line-height:1.36;min-height:39px;margin:9px 0}.opgh-product-bottom{display:flex;justify-content:space-between;align-items:center}.opgh-product-bottom b{font-size:16px}.opgh-product-bottom span{display:inline-flex;padding:7px;border-radius:7px;background:#e5f8fc;color:#008fac}
+.opgh-empty{grid-column:1/-1;padding:28px;display:flex;gap:12px;align-items:center;color:#6d86a0}
+.opgh-faq-section{display:grid;grid-template-columns:270px minmax(0,1fr);gap:30px;align-items:start;margin:5px 0 31px}.opgh-faq-item{border-bottom:1px solid var(--stroke)}.opgh-faq-item button{display:flex;align-items:center;justify-content:space-between;width:100%;text-align:left;border:0;background:none;padding:14px 5px;color:#083c70;font-weight:750;font-size:14px;gap:14px}.opgh-faq-item button svg{transition:.2s;flex:none}.opgh-faq-item.is-open button svg{transform:rotate(180deg)}.opgh-faq-item p{padding:0 30px 14px 5px;color:#506e89;font-size:13px}
+.opgh-last-cta{background:linear-gradient(100deg,#073f75,#00a7bb);color:white;border-radius:14px;padding:21px 25px;display:flex;justify-content:space-between;align-items:center;gap:20px}.opgh-last-cta strong{font-size:18px}.opgh-last-cta p{font-size:12px;opacity:.89;margin-top:5px}.opgh-last-cta>a{display:flex;align-items:center;gap:9px;background:#fff;color:#006389;font-size:12px;font-weight:800;border-radius:8px;padding:11px 15px;white-space:nowrap}.opgh-disclaimer{color:#8298aa;font-size:11px;padding:14px 2px 23px}.opgh-notfound{padding:30px}
+@media(max-width:1000px){.opgh-content{grid-template-columns:minmax(0,1fr) 260px;gap:16px}.opgh-shell{width:min(100% - 32px,1210px)}.opgh-hero-copy{padding:30px 25px}.opgh-products{grid-template-columns:repeat(2,minmax(0,1fr))}.opgh-hero-photo img{width:94%}}
+@media(max-width:720px){.opgh-shell{width:calc(100% - 28px)}.opgh-hero{grid-template-columns:1fr}.opgh-hero-copy{padding:25px 21px 8px}.opgh-hero h1{font-size:30px}.opgh-hero-photo{min-height:180px}.opgh-hero-photo img{height:185px}.opgh-jump{gap:17px;margin-bottom:24px;overflow:auto;white-space:nowrap}.opgh-jump span{display:none}.opgh-content{grid-template-columns:1fr;gap:17px}.opgh-side{display:grid;grid-template-columns:1fr;gap:10px}.opgh-feature{margin-top:0}.opgh-tabs button{flex:1;justify-content:center;min-width:0;padding:10px 6px;font-size:11px;gap:4px}.opgh-tabs button svg{width:15px}.opgh-catalog{padding:15px 13px}.opgh-faq-section{grid-template-columns:1fr;gap:5px}.opgh-section-title{align-items:start;flex-direction:column;gap:4px}.opgh-last-cta{align-items:flex-start;flex-direction:column}.opgh-point{padding:13px}.opgh-photo-stamp{right:12px;bottom:12px}}
+@media(max-width:420px){.opgh-products{gap:9px}.opgh-product>img{height:115px}.opgh-product h3{font-size:12px}.opgh-product-text{padding:9px}.opgh-product-bottom b{font-size:13px}.opgh-hero-meta{gap:10px}}

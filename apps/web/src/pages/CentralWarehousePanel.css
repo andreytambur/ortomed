@@ -1,0 +1,23 @@
+.cw-root{background:#fff;border:1px solid #d4e4f1;border-radius:16px;padding:24px;color:#0b386d}.cw-heading{display:flex;justify-content:space-between;align-items:flex-start;gap:16px;flex-wrap:wrap}.cw-heading h2{margin:0 0 8px;display:flex;align-items:center;gap:10px;font-size:24px}.cw-heading p{max-width:850px;color:#597b9e;margin:0 0 18px;line-height:1.5}.cw-root button{cursor:pointer}.cw-export,.cw-shortcuts button{border:1px solid #c7dbec;border-radius:9px;background:#fff;color:#07618b;display:flex;align-items:center;gap:8px;padding:10px 14px;font-weight:600}.cw-stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin:15px 0}.cw-stats>div{border:1px solid #d8e8f4;background:#f5faff;border-radius:12px;padding:17px;display:flex;flex-direction:column;gap:10px}.cw-stats small{font-size:13px;color:#5f7f9d}.cw-stats strong{font-size:25px}.cw-value{color:#527494;font-size:13px;margin:0 0 18px}.cw-value strong{color:#0b386d}.cw-warning{display:flex;align-items:center;gap:12px;padding:14px;border:1px solid #f2cc89;background:#fff8e9;color:#915b06;border-radius:10px;margin:14px 0}.cw-warning span{flex:1;line-height:1.5}.cw-warning button{background:#fff;border:1px solid #efce96;border-radius:8px;padding:9px;color:#895702;display:flex;align-items:center;gap:6px}.cw-shortcuts{display:flex;flex-wrap:wrap;gap:10px;margin:22px 0}.cw-controls{display:flex;gap:12px;margin:0 0 15px;flex-wrap:wrap}.cw-controls label{display:flex;align-items:center;gap:8px;padding:10px 12px;border:1px solid #cbdff0;border-radius:9px;flex:1;min-width:230px}.cw-controls input{border:0;outline:none;flex:1;min-width:0;background:transparent;color:#0b386d}.cw-controls select{border:1px solid #cbdff0;border-radius:9px;padding:10px;color:#0b386d;background:white}.cw-scroll{overflow-x:auto}.cw-scroll table{width:100%;border-collapse:collapse;font-size:13px}.cw-scroll th{background:#eaf4fa;color:#41688e;text-align:left;white-space:nowrap;padding:14px 11px}.cw-scroll td{border-bottom:1px solid #e3edf5;padding:13px 11px}.cw-good{color:#087b56}.cw-zero{color:#8a9bab}.cw-pill{display:inline-block;border-radius:20px;padding:4px 9px;color:#4c6d8b;background:#eef3f8;white-space:nowrap}.cw-pill-ok{color:#0e7149;background:#e2f5e9}.cw-pill-warn{color:#a35a08;background:#fff0d8}.cw-footnote{border-top:1px solid #e2edf5;padding-top:16px;color:#62809d;font-size:12px;line-height:1.5}@media(max-width:1000px){.cw-stats{grid-template-columns:repeat(2,minmax(0,1fr))}}@media(max-width:550px){.cw-root{padding:14px}.cw-stats{grid-template-columns:1fr 1fr}.cw-stats strong{font-size:19px}.cw-warning{flex-wrap:wrap}}
+
+.cw-shortcuts .cw-dispatch-link{color:#fff;background:linear-gradient(100deg,#084a74,#00a5b6);border-color:#078cab}
+
+/* 08.49.4 — paginare si fotografii in depozitul central */
+.cw-scroll{max-height:68vh;overflow:auto;border:1px solid #e2edf5;border-radius:10px}
+.cw-scroll table{min-width:780px}
+.cw-scroll thead th{position:sticky;top:0;z-index:1;background:#eaf4fa}
+.cw-scroll td{vertical-align:middle}
+.cw-thumb{width:48px;height:48px;object-fit:contain;background:#f5f9fc;border:1px solid #e1eaf1;border-radius:8px;display:block}
+.cw-thumb-empty{display:flex;align-items:center;justify-content:center;color:#8ca5b6}
+.cw-product-name{min-width:180px;max-width:320px;line-height:1.4}
+.cw-pagination{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin:14px 0;color:#496e90;font-size:13px}
+.cw-pagination-bottom{margin-top:12px}
+.cw-page-size{display:flex;align-items:center;gap:8px;white-space:nowrap}
+.cw-page-size select{padding:7px 9px;background:white;border:1px solid #c9dce9;border-radius:7px;color:#0b386d}
+.cw-page-actions{display:flex;align-items:center;gap:5px;flex-wrap:wrap}
+.cw-page-actions button{padding:7px 10px;display:inline-flex;align-items:center;justify-content:center;gap:4px;border:1px solid #c7dbec;border-radius:7px;background:#fff;color:#07618b;font-size:13px;min-height:32px}
+.cw-page-actions button[aria-current="page"]{background:#057fa3;color:white;border-color:#057fa3}
+.cw-page-actions button:disabled{opacity:.42;cursor:not-allowed}
+.cw-page-number-group{display:inline-flex;align-items:center;gap:5px}
+.cw-page-ellipsis{padding:0 3px;color:#64839c}
+@media(max-width:750px){.cw-pagination{align-items:flex-start}.cw-page-actions{width:100%}.cw-scroll{max-height:60vh}.cw-page-summary{width:100%}}

@@ -3,11 +3,12 @@ import type {FormEvent} from 'react';
 import type {BranchSale} from './BranchOperationsPanel';
 import {ArrowRightLeft,Building2,CheckCircle2,MapPin,PackageCheck,Plus,Send,Truck,ShieldAlert} from 'lucide-react';
 import {products} from '../data/products';
+import {variantOptions,variantPhysical,usesSide} from '../store/stockVariantOptions';
 import './WarehousesPanel.css';
 
 export type BranchWarehouse={id:string;name:string;city:string;address:string;active:boolean;createdAt:string};
 export type WarehouseTransfer={id:string;documentId?:string;from:string;to:string;sku:string;size:string;qty:number;status:'in_transit'|'received';sentAt:string;receivedAt?:string;note:string;recipient?:string};
-export type WarehouseStockItem={id:string;stock:number;stockBySize?:Record<string,number>};
+export type WarehouseStockItem={id:string;stock:number;stockBySize?:Record<string,number>;stockByVariant?:Record<string,number>};
 type Props={warehouses:BranchWarehouse[];transfers:WarehouseTransfer[];items:WarehouseStockItem[];sales?:BranchSale[];onCreateBranch:(branch:BranchWarehouse)=>void;onDispatchBatch:(lines:WarehouseTransfer[])=>string|null;onReceiveBatch:(ids:string[])=>void};
 const central={id:'central',name:'ORTOMED Bălți — Depozit central',city:'Bălți'};
 const fmt=(n:number)=>new Intl.NumberFormat('ro-MD').format(n);
@@ -32,7 +33,7 @@ export default function WarehousesPanel({warehouses,transfers,items,sales=[],onC
  const selectedProduct=products.find(p=>p.id===sku);
  // Dispatch removes stock from the source as soon as the courier takes it.
  // Receipt credits the destination only after physical acceptance.
- const getCentral=(productId:string,s:string)=>items.find(i=>i.id===productId)?.stockBySize?.[s]??0;
+ const getCentral=(productId:string,s:string)=>variantPhysical(items.find(i=>i.id===productId),productId,s);
  const getBranch=(branchId:string,productId:string,s:string)=>transfers.reduce((n,t)=>{
    if(t.sku!==productId||t.size!==s)return n;
    return n+(t.status==='received'&&t.to===branchId?t.qty:0)-(t.from===branchId?t.qty:0);
@@ -40,15 +41,15 @@ export default function WarehousesPanel({warehouses,transfers,items,sales=[],onC
  const stock=(warehouse:string,productId:string,s:string)=>warehouse==='central'?getCentral(productId,s):getBranch(warehouse,productId,s);
  const getQty=(s:string)=>amounts[s]??'';
  const setSizeQty=(s:string,raw:string)=>{setAmounts(old=>({...old,[s]:raw}));setError('');};
- const candidateLines=(selectedProduct?.sizes??[]).filter(s=>getQty(s).trim()!==''&&Number(getQty(s))>0);
- const invalidQuantity=(selectedProduct?.sizes??[]).some(s=>getQty(s).trim()!==''&&(!/^\d+$/.test(getQty(s))||!Number.isSafeInteger(Number(getQty(s)))||Number(getQty(s))<0||Number(getQty(s))>999999));
+ const candidateLines=variantOptions(sku,selectedProduct?.sizes??[]).filter(s=>getQty(s).trim()!==''&&Number(getQty(s))>0);
+ const invalidQuantity=variantOptions(sku,selectedProduct?.sizes??[]).some(s=>getQty(s).trim()!==''&&(!/^\d+$/.test(getQty(s))||!Number.isSafeInteger(Number(getQty(s)))||Number(getQty(s))<0||Number(getQty(s))>999999));
  const transferableFor=(s:string)=>Math.max(0,stock(from,sku,s)-(from==='central'?minReserve(sku,s):0));
  const invalidStock=candidateLines.some(s=>Number(getQty(s))>transferableFor(s));
  const selectedTotal=candidateLines.reduce((n,s)=>n+Number(getQty(s)),0);
  const locationIsActive=(id:string)=>id==='central'||warehouses.some(w=>w.id===id&&w.active);
  const canSend=from!==to&&!!to&&locationIsActive(from)&&locationIsActive(to)&&candidateLines.length>0&&!invalidQuantity&&!invalidStock;
  const locationName=(id:string)=>id==='central'?central.name:(warehouses.find(w=>w.id===id)?.name??id);
- const filteredStocks=useMemo(()=>products.flatMap(p=>p.sizes.map(s=>({sku:p.id,name:p.nameRo,size:s,qty:stock(warehouseId,p.id,s)}))).filter(x=>x.qty>0),[warehouseId,items,transfers,sales]);
+ const filteredStocks=useMemo(()=>products.flatMap(p=>{const variants=variantOptions(p.id,p.sizes);const legacy=warehouseId==='central'?[]:transfers.filter(t=>t.sku===p.id&&!t.size.includes(' / ')).map(t=>t.size);return [...new Set([...variants,...legacy])].map(s=>({sku:p.id,name:p.nameRo,size:s,qty:stock(warehouseId,p.id,s)}))}).filter(x=>x.qty>0),[warehouseId,items,transfers,sales]);
  const total=filteredStocks.reduce((s,r)=>s+r.qty,0);
  const createBranch=(e:FormEvent)=>{e.preventDefault();if(!branchName.trim()||!branchCity.trim())return;const id='branch-'+Date.now();onCreateBranch({id,name:branchName.trim(),city:branchCity.trim(),address:branchAddress.trim(),active:true,createdAt:new Date().toISOString()});setWarehouseId(id);setBranchName('');setBranchCity('');setBranchAddress('');setShowBranch(false);setNotice('Filiala a fost creată (DEMO).');setError('')};
  const dispatch=(e:FormEvent)=>{
@@ -68,7 +69,7 @@ export default function WarehousesPanel({warehouses,transfers,items,sales=[],onC
   return Array.from(groups.entries()).reverse();
  },[transfers]);
  return <div className="ow-root">
-  <div className="ow-heading"><div><h2>Filiale și transferuri între depozite</h2><p>Transferați din orice depozit activ către oricare altul, inclusiv retur către Bălți. Stoc pe SKU și mărime.</p></div><button className="ow-primary" onClick={()=>setShowBranch(true)}><Plus size={17}/> Adaugă filială</button></div>
+  <div className="ow-heading"><div><h2>Filiale și transferuri între depozite</h2><p>Transferați din orice depozit activ către oricare altul, inclusiv retur către Bălți. Stoc pe SKU, mărime și partea produsului.</p></div><button className="ow-primary" onClick={()=>setShowBranch(true)}><Plus size={17}/> Adaugă filială</button></div>
   <div className="ow-disclaimer">DEMO: evidența este locală în acest browser. Filialele și disponibilitatea nu sunt încă publicate pe site; nu există transport real, rezervări sau documente fiscale.</div>
   <div className="ow-locations"><button className={'ow-location '+(warehouseId==='central'?'active':'')} onClick={()=>{setWarehouseId('central');setView('stock')}}><Building2 size={19}/><strong>{central.name}</strong><small>Bălți · depozit principal</small></button>{warehouses.map(w=><button key={w.id} className={'ow-location '+(warehouseId===w.id?'active':'')} onClick={()=>{setWarehouseId(w.id);setView('stock')}}><MapPin size={19}/><strong>{w.name}</strong><small>{w.city}{w.address?' · '+w.address:''}</small></button>)}</div>
   <div className="ow-tabs"><button className={view==='stock'?'active':''} onClick={()=>setView('stock')}>Stoc pe filială</button><button className={view==='transfer'?'active':''} onClick={()=>setView('transfer')}>Transfer nou</button><button className={view==='history'?'active':''} onClick={()=>setView('history')}>Transferuri / recepții <span>{transfers.filter(t=>t.status==='in_transit').length}</span></button></div>
@@ -80,9 +81,10 @@ export default function WarehousesPanel({warehouses,transfers,items,sales=[],onC
    <label>Către depozitul<select required value={to} onChange={e=>{setTo(e.target.value);setError('')}}><option value="">Selectează destinația</option>{from!=='central'&&<option value="central">{central.name}</option>}{warehouses.filter(w=>w.active&&w.id!==from).map(w=><option key={w.id} value={w.id}>{w.name} — {w.city}</option>)}</select></label>
    <label className="ow-wide">Produs / SKU<select value={sku} onChange={e=>{setSku(e.target.value);setAmounts({});setError('')}}>{products.map(p=><option key={p.id} value={p.id}>{p.id} · {p.nameRo}</option>)}</select></label>
    <div className="ow-wide ow-stock-preview">
+    {usesSide(sku)&&<p className="ow-hint" role="note">Pentru acest SKU selectați obligatoriu varianta: mărime / Stâng, Drept sau Universal. Stocurile istorice fără parte nu se atribuie automat.</p>}
     <div className="ow-preview-title"><div><h4>Introduceți cantitatea pentru fiecare mărime</h4><p>Completați doar mărimile care trebuie expediate. Celelalte rămân pe stocul depozitului expeditor.</p></div><ShieldAlert size={21}/></div>
     <div className="ow-batch-tablewrap"><table className="ow-batch-table"><thead><tr><th>Mărime</th><th>Stoc expeditor</th><th>Rezervă centrală</th><th>Transferabil</th><th>Cantitate de expediat</th><th>Rămâne la expeditor</th></tr></thead><tbody>
-    {selectedProduct?.sizes.map(s=>{const available=stock(from,sku,s);const reserve=from==='central'?minReserve(sku,s):0;const transferable=Math.max(0,available-reserve);const entered=getQty(s);const amount=Number(entered)||0;const invalid=entered.trim()!==''&&(!/^\d+$/.test(entered)||amount>transferable||amount>999999);return <tr key={s} className={invalid?'ow-batch-invalid':''}>
+    {variantOptions(sku,selectedProduct?.sizes??[]).map(s=>{const available=stock(from,sku,s);const reserve=from==='central'?minReserve(sku,s):0;const transferable=Math.max(0,available-reserve);const entered=getQty(s);const amount=Number(entered)||0;const invalid=entered.trim()!==''&&(!/^\d+$/.test(entered)||amount>transferable||amount>999999);return <tr key={s} className={invalid?'ow-batch-invalid':''}>
      <td><strong>{s}</strong></td><td>{available} buc.</td>
      <td>{from==='central'?<input className="ow-batch-reserve" aria-label={'Rezerva '+s} type="number" min="0" max="999999" step="1" value={reserve} onChange={e=>updateReserve(sku,s,e.target.value)}/>:<span className="ow-hint">Nu se aplică</span>}</td>
      <td className={transferable>0?'ow-can':'ow-cannot'}><strong>{transferable} buc.</strong></td>
@@ -95,7 +97,7 @@ export default function WarehousesPanel({warehouses,transfers,items,sales=[],onC
    <label className="ow-wide">Observații / curier (opțional)<textarea rows={2} value={note} onChange={e=>setNote(e.target.value)} placeholder="Ex. curier, număr colet, instrucțiuni..."/></label>
    <div className="ow-wide"><button type="submit" className="ow-primary" disabled={!canSend}><Send size={17}/> Expediere {selectedTotal>0?'('+fmt(selectedTotal)+' buc.)':''} către filială</button></div>
   </form></section>}
-  {view==='history'&&<section className="ow-card"><h3><Truck size={19}/> Transferuri și recepții — pe document</h3><div className="ow-tablewrap"><table><thead><tr><th>Document</th><th>De la / către</th><th>Produs / mărimi</th><th>Total</th><th>Status</th><th>Acțiune</th></tr></thead><tbody>{transferGroups.map(([documentId,lines])=>{const first=lines[0];const pending=lines.filter(t=>t.status==='in_transit');return <tr key={documentId}><td><b>{documentId}</b><small>{new Date(first.sentAt).toLocaleString('ro-MD')}</small></td><td><b>{locationName(first.from)}</b><small>→ {locationName(first.to)}</small></td><td><b>{first.sku}</b>{lines.map(t=><small key={t.id}>Mărime {t.size}: {t.qty} buc.</small>)}</td><td><b>{fmt(lines.reduce((n,t)=>n+t.qty,0))} buc.</b></td><td><span className={'ow-status '+(pending.length===0?'received':'transit')}>{pending.length===0?'Recepționat':pending.length===lines.length?'În tranzit':'Parțial recepționat'}</span></td><td>{pending.length>0?<button className="ow-outline" onClick={()=>{if(window.confirm('Confirmați recepția fizică a tuturor celor '+pending.reduce((n,t)=>n+t.qty,0)+' bucăți din documentul '+documentId+'?')){onReceiveBatch(pending.map(t=>t.id));setNotice('Recepția integrală pentru '+documentId+' a fost confirmată (DEMO).')}}}><PackageCheck size={16}/> Confirmă tot</button>:<span className="ow-done"><CheckCircle2 size={16}/> Finalizat</span>}</td></tr>})}</tbody></table>{transfers.length===0&&<p className="ow-empty">Niciun transfer înregistrat.</p>}</div></section>}
+  {view==='history'&&<section className="ow-card"><h3><Truck size={19}/> Transferuri și recepții — pe document</h3><div className="ow-tablewrap"><table><thead><tr><th>Document</th><th>De la / către</th><th>Produs / mărimi</th><th>Total</th><th>Status</th><th>Acțiune</th></tr></thead><tbody>{transferGroups.map(([documentId,lines])=>{const first=lines[0];const pending=lines.filter(t=>t.status==='in_transit');return <tr key={documentId}><td><b>{documentId}</b><small>{new Date(first.sentAt).toLocaleString('ro-MD')}</small></td><td><b>{locationName(first.from)}</b><small>→ {locationName(first.to)}</small></td><td>{lines.map(t=><small key={t.id}><b>{t.sku}</b> · Mărime / Parte {t.size}: {t.qty} buc.</small>)}</td><td><b>{fmt(lines.reduce((n,t)=>n+t.qty,0))} buc.</b></td><td><span className={'ow-status '+(pending.length===0?'received':'transit')}>{pending.length===0?'Recepționat':pending.length===lines.length?'În tranzit':'Parțial recepționat'}</span></td><td>{pending.length>0?<button className="ow-outline" onClick={()=>{if(window.confirm('Confirmați recepția fizică a tuturor celor '+pending.reduce((n,t)=>n+t.qty,0)+' bucăți din documentul '+documentId+'?')){onReceiveBatch(pending.map(t=>t.id));setNotice('Recepția integrală pentru '+documentId+' a fost confirmată (DEMO).')}}}><PackageCheck size={16}/> Confirmă tot</button>:<span className="ow-done"><CheckCircle2 size={16}/> Finalizat</span>}</td></tr>})}</tbody></table>{transfers.length===0&&<p className="ow-empty">Niciun transfer înregistrat.</p>}</div></section>}
   {showBranch&&<div className="ow-backdrop" onClick={()=>setShowBranch(false)}><form className="ow-modal" onSubmit={createBranch} onClick={e=>e.stopPropagation()}><h3>Adaugă filială ORTOMED</h3><label>Denumire filială *<input required maxLength={90} value={branchName} onChange={e=>setBranchName(e.target.value)} placeholder="ORTOMED Sîngerei"/></label><label>Oraș *<input required maxLength={70} value={branchCity} onChange={e=>setBranchCity(e.target.value)} placeholder="Sîngerei"/></label><label>Adresă filială<input maxLength={180} value={branchAddress} onChange={e=>setBranchAddress(e.target.value)} placeholder="Stradă, număr"/></label><div className="ow-modal-actions"><button className="ow-outline" type="button" onClick={()=>setShowBranch(false)}>Anulează</button><button className="ow-primary" type="submit"><Plus size={16}/> Creează filiala</button></div></form></div>}
  </div>;
 }

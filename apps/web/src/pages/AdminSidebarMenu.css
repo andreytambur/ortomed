@@ -1,0 +1,8 @@
+.oa-guided-nav{display:flex;flex-direction:column;gap:9px;padding-bottom:15px}
+.oa-guided-group{min-width:0}
+.oa-guided-heading{border:0;background:transparent;color:#b8d0eb;display:flex;align-items:center;gap:8px;width:100%;text-align:left;cursor:pointer;font-size:10px;font-weight:800;letter-spacing:.095em;padding:8px 12px;min-height:34px}
+.oa-guided-heading>span:first-child{flex:1}
+.oa-guided-heading:hover,.oa-guided-heading:focus-visible{color:white;background:rgba(255,255,255,.06);border-radius:8px}
+.oa-guided-links{display:flex;flex-direction:column;gap:2px}
+.oa-guided-links .oa-menu-item{width:100%}
+.oa-guided-group-counter{border-radius:12px;padding:1px 7px;color:white;background:#d83947;font-size:11px;letter-spacing:0}
