@@ -3,12 +3,15 @@
   "private": true,
   "version": "0.56.0",
   "type": "module",
-  "engines": { "node": ">=22" },
+  "engines": {
+    "node": ">=22"
+  },
   "scripts": {
     "dev": "node --watch src/server.js",
     "start": "node src/server.js",
     "bootstrap:admin": "node src/bootstrap-admin.js",
-    "check": "node --check src/server.js && node --check src/bootstrap-admin.js && node --check src/security.js"
+    "check": "node --check src/server.js && node --check src/bootstrap-admin.js && node --check src/security.js && node --check src/telegramBot.js && node --check src/telegramLink.js",
+    "telegram": "node src/telegramBot.js"
   },
   "dependencies": {
     "argon2": "^0.41.1",
