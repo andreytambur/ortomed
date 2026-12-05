@@ -1,0 +1,22 @@
+{
+  "name": "ortomed-api",
+  "private": true,
+  "version": "0.56.0",
+  "type": "module",
+  "engines": { "node": ">=22" },
+  "scripts": {
+    "dev": "node --watch src/server.js",
+    "start": "node src/server.js",
+    "bootstrap:admin": "node src/bootstrap-admin.js",
+    "check": "node --check src/server.js && node --check src/bootstrap-admin.js && node --check src/security.js"
+  },
+  "dependencies": {
+    "argon2": "^0.41.1",
+    "cookie-parser": "^1.4.7",
+    "dotenv": "^16.6.1",
+    "express": "^4.21.2",
+    "express-rate-limit": "^7.5.0",
+    "helmet": "^8.0.0",
+    "pg": "^8.14.1"
+  }
+}
