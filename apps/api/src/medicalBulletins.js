@@ -18,7 +18,11 @@ export function registerMedicalBulletinRoutes(app,authenticate){
   try{const admin=req.user.role==='admin';const {rows}=await pool.query(`SELECT b.id,b.product_id AS "productId",b.variant_id AS "variantId",
     p.sku,p.name AS "productName",v.size,v.side,b.title,b.message,b.reason,b.priority,
     b.expires_at AS "expiresAt",b.created_at AS "createdAt",b.archived_at AS "archivedAt",
-    (CASE WHEN $1::boolean THEN COALESCE((SELECT json_agg(json_build_object('id',d.id,'name',d.name,'readAt',r.read_at) ORDER BY d.name)
+    (CASE WHEN $1::boolean THEN COALESCE((SELECT json_agg(json_build_object('id',d.id,'name',d.name,'readAt',r.read_at,
+       'telegramLinked',EXISTS(SELECT 1 FROM om_telegram_doctor_links l WHERE l.doctor_id=d.id),
+       'telegramState',(SELECT n.state FROM om_telegram_notifications n WHERE n.doctor_id=d.id AND n.kind='bulletin' AND n.source_id=b.id),
+       'telegramSentAt',(SELECT n.sent_at FROM om_telegram_notifications n WHERE n.doctor_id=d.id AND n.kind='bulletin' AND n.source_id=b.id),
+       'telegramAttempts',COALESCE((SELECT n.attempts FROM om_telegram_notifications n WHERE n.doctor_id=d.id AND n.kind='bulletin' AND n.source_id=b.id),0)) ORDER BY d.name)
       FROM om_medical_bulletin_recipients r JOIN om_medical_consultants d ON d.id=r.doctor_id
       WHERE r.bulletin_id=b.id),'[]'::json) ELSE '[]'::json END) AS recipients,
     (CASE WHEN $1::boolean THEN NULL ELSE (SELECT r.read_at FROM om_medical_bulletin_recipients r
@@ -76,6 +80,16 @@ export function registerMedicalBulletinRoutes(app,authenticate){
    const b=await client.query(`INSERT INTO om_medical_bulletins(product_id,variant_id,title,message,reason,priority,expires_at,created_by)
     VALUES($1,$2,$3,$4,$5,$6,$7,$8) RETURNING id`,[productId,variantId,title,message,reason,priority,expiresAt,req.user.id]);
    await client.query('INSERT INTO om_medical_bulletin_recipients(bulletin_id,doctor_id) SELECT $1,unnest($2::uuid[])',[b.rows[0].id,doctorIds]);
+   // Queue delivery in the SAME transaction as publication. A Telegram worker
+   // forwards the announcement automatically; recipients never need to press
+   // «Informări ORTOMED». Only linked, active doctor accounts get a chat message.
+   await client.query(`INSERT INTO om_telegram_notifications(doctor_id,kind,source_id)
+     SELECT l.doctor_id,'bulletin',$1::uuid FROM om_telegram_doctor_links l
+     JOIN om_medical_consultants d ON d.id=l.doctor_id
+     JOIN auth_users u ON u.id=l.auth_user_id
+     WHERE l.doctor_id=ANY($2::uuid[]) AND d.is_active AND u.is_active
+       AND u.role='doctor' AND u.doctor_id=l.doctor_id::text
+     ON CONFLICT DO NOTHING`,[b.rows[0].id,doctorIds]);
    await audit(client,req.user.id,'MEDICAL_BULLETIN_CREATED',null,{bulletinId:b.rows[0].id,recipients:doctorIds.length,productId});
    await client.query('COMMIT');res.status(201).json({id:b.rows[0].id});
   }catch(e){await client.query('ROLLBACK');next(e)}finally{client.release()}
