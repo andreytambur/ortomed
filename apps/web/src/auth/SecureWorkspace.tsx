@@ -13,6 +13,7 @@ import SalesPanel from './SalesPanel';
 import ReturnsPanel from './ReturnsPanel';
 import MedicalPanel from './MedicalPanel';
 import MedicalBulletinsPanel from './MedicalBulletinsPanel';
+import TelegramDoctorPanel from './TelegramDoctorPanel';
 
 const labels:Record<AuthRole,string>={admin:'Administrator',sales:'Manager vânzări',branch:'Vânzător filială',doctor:'Medic consultant'};
 const initialForm={name:'',email:'',password:'',role:'branch' as AuthRole,branchId:'',doctorId:''};
@@ -74,7 +75,7 @@ function UserManagement({selfId}:{selfId:string}){
 }
 
 export function SecureWorkspace(){
- const navigate=useNavigate();const [session,setSession]=useState<AuthResponse|null>(null);const [loading,setLoading]=useState(true);const [error,setError]=useState('');const [section,setSection]=useState<'overview'|'users'|'branches'|'cash'|'inventory'|'transfers'|'sales'|'returns'|'medical'|'bulletins'|'password'>('overview');const [signingOut,setSigningOut]=useState(false);
+ const navigate=useNavigate();const [session,setSession]=useState<AuthResponse|null>(null);const [loading,setLoading]=useState(true);const [error,setError]=useState('');const [section,setSection]=useState<'overview'|'users'|'branches'|'cash'|'inventory'|'transfers'|'sales'|'returns'|'medical'|'bulletins'|'telegram'|'password'>('overview');const [signingOut,setSigningOut]=useState(false);
  const [bulletinCount,setBulletinCount]=useState(0);
  const [urgentBulletins,setUrgentBulletins]=useState(0);
  useEffect(()=>{
@@ -99,7 +100,7 @@ export function SecureWorkspace(){
  Informări către medici
  {user.role==='doctor'&&bulletinCount>0&&<span className="om-bulletin-count" aria-label={`${bulletinCount} necitite`}>{bulletinCount>99?'99+':bulletinCount}</span>}
  {user.role==='doctor'&&urgentBulletins>0&&<span className="om-bulletin-urgent-label">Urgent</span>}
- </button>}<button type="button" className={section==='password'?'selected':''} onClick={()=>setSection('password')}>Schimbă parola</button><Link to="/">Magazin</Link></nav>{error&&<p className="om-auth-error" role="alert">{error}</p>}{section==='overview'&&<RoleWorkspace session={session} onUsers={()=>setSection('users')} onBranches={()=>setSection('branches')} onCash={()=>setSection('cash')} onInventory={()=>setSection('inventory')} onTransfers={()=>setSection('transfers')} onSales={()=>setSection('sales')} onMedical={()=>setSection('medical')} onBulletins={()=>setSection('bulletins')}/>}{section==='users'&&permissions.includes('users:manage')&&<UserManagement selfId={user.id}/>}{section==='branches'&&permissions.includes('users:manage')&&<BranchManagement/>}{section==='cash'&&permissions.includes('cash:write')&&<CashShiftsPanel user={user}/>} {section==='sales'&&permissions.includes('sales:write')&&<SalesPanel user={user}/>} {section==='returns'&&permissions.includes('sales:write')&&<ReturnsPanel user={user}/>} {section==='inventory'&&user.role!=='doctor'&&<InventoryPanel user={user}/>} {section==='transfers'&&user.role!=='doctor'&&<TransfersPanel user={user}/>} {section==='medical'&&(user.role==='admin'||user.role==='doctor')&&<MedicalPanel user={user}/>} {section==='bulletins'&&(user.role==='admin'||user.role==='doctor')&&<MedicalBulletinsPanel user={user}/>} {section==='password'&&<PasswordPanel/>}</main>;
+ </button>}{user.role==='doctor'&&<button type="button" className={section==='telegram'?'selected':''} onClick={()=>setSection('telegram')}>Telegram</button>}<button type="button" className={section==='password'?'selected':''} onClick={()=>setSection('password')}>Schimbă parola</button><Link to="/">Magazin</Link></nav>{error&&<p className="om-auth-error" role="alert">{error}</p>}{section==='overview'&&<RoleWorkspace session={session} onUsers={()=>setSection('users')} onBranches={()=>setSection('branches')} onCash={()=>setSection('cash')} onInventory={()=>setSection('inventory')} onTransfers={()=>setSection('transfers')} onSales={()=>setSection('sales')} onMedical={()=>setSection('medical')} onBulletins={()=>setSection('bulletins')}/>}{section==='users'&&permissions.includes('users:manage')&&<UserManagement selfId={user.id}/>}{section==='branches'&&permissions.includes('users:manage')&&<BranchManagement/>}{section==='cash'&&permissions.includes('cash:write')&&<CashShiftsPanel user={user}/>} {section==='sales'&&permissions.includes('sales:write')&&<SalesPanel user={user}/>} {section==='returns'&&permissions.includes('sales:write')&&<ReturnsPanel user={user}/>} {section==='inventory'&&user.role!=='doctor'&&<InventoryPanel user={user}/>} {section==='transfers'&&user.role!=='doctor'&&<TransfersPanel user={user}/>} {section==='medical'&&(user.role==='admin'||user.role==='doctor')&&<MedicalPanel user={user}/>} {section==='bulletins'&&(user.role==='admin'||user.role==='doctor')&&<MedicalBulletinsPanel user={user}/>} {section==='telegram'&&user.role==='doctor'&&<TelegramDoctorPanel/>}{section==='password'&&<PasswordPanel/>}</main>;
 }
 
 export function LegacyAdminRedirect(){return <Navigate to="/login" replace/>}

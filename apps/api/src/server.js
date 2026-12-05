@@ -11,6 +11,7 @@ import {registerSalesRoutes} from './sales.js';
 import {registerReturnRoutes} from './returns.js';
 import {registerMedicalRoutes,assertDoctorAssignment} from './medicalReferrals.js';
 import {registerMedicalBulletinRoutes} from './medicalBulletins.js';
+import {registerTelegramLinkRoutes} from './telegramLink.js';
 import {ROLES,PERMISSIONS,can,emailOf,validEmail,validPassword,randomToken,hashToken,hashPassword,verifyPassword,publicUser} from './security.js';
 
 const app=express();
@@ -195,6 +196,7 @@ registerSalesRoutes(app,authenticate);
 registerReturnRoutes(app,authenticate);
 registerMedicalRoutes(app,authenticate);
 registerMedicalBulletinRoutes(app,authenticate);
+registerTelegramLinkRoutes(app,authenticate);
 app.get('/api/auth/capabilities',authenticate,(req,res)=>res.json({permissions:PERMISSIONS[req.user.role],role:req.user.role,branchId:req.user.branch_id,doctorId:req.user.doctor_id}));
 app.use((err,_req,res,_next)=>{console.error('API error:',err.code||err.name);res.status(500).json({error:'INTERNAL_ERROR'})});
 const host=process.env.HOST||'localhost';const port=Number(process.env.PORT)||8787;
