@@ -1,0 +1,5 @@
+.ort-gallery-thumbs{display:flex;flex-wrap:wrap;gap:10px;margin-top:12px}
+.ort-gallery-thumbs button{width:78px;height:78px;padding:4px;border:2px solid #d6e6f1;border-radius:9px;background:white;cursor:pointer}
+.ort-gallery-thumbs button.selected,.ort-gallery-thumbs button:focus-visible{border-color:#009ec0;outline:2px solid transparent}
+.ort-gallery-thumbs img{width:100%;height:100%;object-fit:contain}
+@media(max-width:600px){.ort-gallery-thumbs button{width:64px;height:64px}}

@@ -1,15 +1,19 @@
-import {useState} from 'react';
+import {useEffect,useState} from 'react';
 import {Link,NavLink,useNavigate} from 'react-router-dom';
 import {MapPin,Phone,Search,Headset,Truck,ShieldCheck,Heart,ShoppingCart,Menu,X,UserRound,Clock} from 'lucide-react';
 import {useTranslation} from 'react-i18next';
 import {useShopStore} from '../store/useShopStore';
-import {categories} from '../data/products';
+import {useRealCart} from '../store/realCart';
+type PublicVariant={category:string};
+const apiOrigin=(import.meta.env.VITE_API_ORIGIN||'http://localhost:8787').replace(/\/$/,'');
 
 const nav=[['/','home'],['/produse','products'],['/oferte','offers'],['/despre-noi','about'],['/ghid-pacient','guide'],['/blog','blog'],['/contact','contact']] as const;
 export default function Header(){
  const {t,i18n}=useTranslation(); const navigate=useNavigate();
  const [open,setOpen]=useState(false); const [catOpen,setCatOpen]=useState(false);const [query,setQuery]=useState('');
- const count=useShopStore(s=>s.cart.reduce((n,x)=>n+x.quantity,0));const fav=useShopStore(s=>s.favorites.length);
+ const [catalogCategories,setCatalogCategories]=useState<string[]>([]);
+ useEffect(()=>{const ctrl=new AbortController();fetch(`${apiOrigin}/api/public/catalog`,{signal:ctrl.signal}).then(async r=>{if(!r.ok)throw Error(String(r.status));return r.json()}).then((d:{products?:PublicVariant[]})=>setCatalogCategories([...new Set((d.products||[]).map(v=>v.category||'Altele'))].sort((a,b)=>a.localeCompare(b,'ro')))).catch(()=>{});return ()=>ctrl.abort()},[]);
+ const count=useRealCart(s=>s.lines.reduce((n,x)=>n+x.quantity,0));const fav=useShopStore(s=>s.favorites.length);
  const changeLanguage=(lng:string)=>{void i18n.changeLanguage(lng);localStorage.setItem('ortomed-language',lng)};
  const search=(e:React.FormEvent<HTMLFormElement>)=>{e.preventDefault();navigate(`/produse?q=${encodeURIComponent(query.trim())}`);setOpen(false)};
  const renderNav=()=>nav.map(([path,key])=><NavLink key={key} onClick={()=>setOpen(false)} to={path} className={({isActive})=>isActive?'nav-link active':'nav-link'}>{t(key)}</NavLink>);
@@ -28,7 +32,7 @@ export default function Header(){
    <button className="mobile-menu-button" aria-label="Menu" onClick={()=>setOpen(v=>!v)}>{open?<X/>:<Menu/>}</button>
   </div>
   <div className="nav-band"><div className="container nav-band-inner">
-   <div className="catalog-wrap"><button className="catalog-toggle" aria-expanded={catOpen} onClick={()=>setCatOpen(v=>!v)}><Menu size={20}/>{t('catalog')}</button>{catOpen&&<div className="catalog-dropdown">{categories.map(c=><Link key={c.id} to={`/produse?category=${c.id}`} onClick={()=>{setCatOpen(false);setOpen(false)}}>{i18n.language==='ru'?c.ru:c.ro}</Link>)}</div>}</div>
+   <div className="catalog-wrap"><button className="catalog-toggle" aria-expanded={catOpen} onClick={()=>setCatOpen(v=>!v)}><Menu size={20}/>{t('catalog')}</button>{catOpen&&<div className="catalog-dropdown"><Link to="/produse" onClick={()=>{setCatOpen(false);setOpen(false)}}>{i18n.language==='ru'?'Все товары':'Toate produsele'}</Link>{catalogCategories.map(c=><Link key={c} to={`/produse?category=${encodeURIComponent(c)}`} onClick={()=>{setCatOpen(false);setOpen(false)}}>{c}</Link>)}</div>}</div>
    <nav className={open?'primary-nav opened':'primary-nav'}>{renderNav()}<Link onClick={()=>setOpen(false)} className="mobile-only nav-link" to="/urmareste-comanda">{t('track')}</Link><Link onClick={()=>setOpen(false)} className="mobile-only nav-link" to="/partener">{t('partner')}</Link></nav>
    <div className="header-perks"><span><Truck/><span><b>{t('delivery')}</b><small>{t('deliverySub')}</small></span></span><span><ShieldCheck/><span><b>{t('safePay')}</b><small>{t('safePaySub')}</small></span></span></div>
   </div></div>
