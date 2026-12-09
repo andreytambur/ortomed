@@ -24,6 +24,16 @@ function normalize(body){
  for(const l of items){if(!uuid.test(l?.variantId??'')||!Number.isSafeInteger(l?.quantity)||l.quantity<1||l.quantity>100||seen.has(l.variantId))return null;seen.add(l.variantId)}
  return {requestId:body.requestId,kind,delivery,payment,name,phone,email,city,street,building,postcode,note,companyName,companyIdno,companyAddress,items};
 }
+// Online processing statuses are administrative only; they never move inventory or pay partners.
+const orderTransitions={
+ pending:['processing','cancelled'],
+ processing:['stock_checked','ready','completed','cancelled'],
+ stock_checked:['assigned','ready','completed','cancelled'],
+ assigned:['ready','shipped','completed','cancelled'],
+ ready:['shipped','completed','cancelled'],
+ shipped:['completed','cancelled'],
+ completed:[],cancelled:[]
+};
 export function registerOnlineOrderRoutes(app,authenticate){
  const publicLimiter=rateLimit({windowMs:15*60_000,limit:15,standardHeaders:'draft-7',legacyHeaders:false,message:{error:'TOO_MANY_ATTEMPTS'}});
  const catalogLimiter=rateLimit({windowMs:15*60_000,limit:300,standardHeaders:'draft-7',legacyHeaders:false,message:{error:'TOO_MANY_ATTEMPTS'}});
@@ -40,12 +50,26 @@ export function registerOnlineOrderRoutes(app,authenticate){
  });
  app.post('/api/public/orders',publicLimiter,async(req,res,next)=>{
   const o=normalize(req.body);if(!o)return fail(res,'INVALID_ORDER');
+  const promoCode=typeof req.body?.promoCode==='string'?req.body.promoCode.trim().toUpperCase():'';
+  const referralSlug=typeof req.body?.referralSlug==='string'?req.body.referralSlug.trim().toLowerCase():'';
+  if((promoCode&&!/^[A-Z0-9]{4,24}$/.test(promoCode))||(referralSlug&&!/^[a-z0-9][a-z0-9-]{2,63}$/.test(referralSlug)))return fail(res,'INVALID_PARTNER_CODE');
   const client=await pool.connect();
   try{
    await client.query('BEGIN');
    // Idempotency locks the request before reading prices; retry returns the same order.
    const prev=await client.query('SELECT id,order_number,total FROM om_online_orders WHERE request_id=$1',[o.requestId]);
    if(prev.rowCount){await client.query('COMMIT');return res.json({orderId:prev.rows[0].id,orderNumber:String(prev.rows[0].order_number),total:Number(prev.rows[0].total),status:'pending',replayed:true})}
+   // Explicit promo overrides the stored referral link. Both are resolved server-side.
+   // An invalid typed promo is rejected rather than silently credited to another blogger.
+   let partner=null,partnerSource=null,submittedCode=null;
+   if(promoCode){
+    const q=await client.query(`SELECT id,commission_percent FROM om_marketing_partners WHERE promo_code=$1 AND is_active=true FOR SHARE`,[promoCode]);
+    if(!q.rows.length){await client.query('ROLLBACK');return fail(res,'INVALID_PARTNER_CODE',422)}
+    partner=q.rows[0];partnerSource='promo';submittedCode=promoCode;
+   }else if(referralSlug){
+    const q=await client.query(`SELECT id,commission_percent FROM om_marketing_partners WHERE referral_slug=$1 AND is_active=true FOR SHARE`,[referralSlug]);
+    if(q.rows.length){partner=q.rows[0];partnerSource='link';submittedCode=referralSlug}
+   }
    const ids=o.items.map(i=>i.variantId);
    const {rows}=await client.query(`SELECT v.id,p.sku,p.name,v.size,v.side,p.retail_price,
     COALESCE(inv.quantity,0)::int AS available FROM om_product_variants v
@@ -64,6 +88,10 @@ export function registerOnlineOrderRoutes(app,authenticate){
      RETURNING id,order_number`,[o.requestId,o.kind,o.name,o.phone,o.email,o.companyName,o.companyIdno,o.companyAddress,o.delivery,o.city,o.street,o.building,o.postcode,o.payment,o.note,amount]);
    for(const item of o.items){const p=byId.get(item.variantId),unit=money(p.retail_price);await client.query(`INSERT INTO om_online_order_items(order_id,variant_id,sku,product_name,size,side,quantity,unit_price,subtotal)
     VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9)`,[r.rows[0].id,p.id,p.sku,p.name,p.size,p.side,item.quantity,unit,money(Number(unit)*item.quantity)])}
+   if(partner){
+    await client.query(`INSERT INTO om_partner_online_attributions(order_id,partner_id,attribution_source,submitted_code,percent_snapshot,attributed_total)
+     VALUES($1,$2,$3,$4,$5,$6)`,[r.rows[0].id,partner.id,partnerSource,submittedCode,partner.commission_percent,amount]);
+   }
    await client.query('COMMIT');
    res.status(201).json({orderId:r.rows[0].id,orderNumber:String(r.rows[0].order_number),total:Number(amount),status:'pending'});
   }catch(e){await client.query('ROLLBACK').catch(()=>{});if(e.code==='23505'){
@@ -78,6 +106,21 @@ export function registerOnlineOrderRoutes(app,authenticate){
    COALESCE(json_agg(json_build_object('sku',i.sku,'name',i.product_name,'size',i.size,'side',i.side,'quantity',i.quantity,'unitPrice',i.unit_price)) FILTER(WHERE i.id IS NOT NULL),'[]'::json) AS items
    FROM om_online_orders o LEFT JOIN om_online_order_items i ON i.order_id=o.id GROUP BY o.id ORDER BY o.created_at DESC LIMIT 200`);
    res.json({orders:rows.map(o=>({...o,orderNumber:String(o.order_number),total:Number(o.total)}))});
+  }catch(e){next(e)}
+ });
+ // Admin-only attribution report. Not commissions due; attribution is preliminary.
+ app.get('/api/partners/online-attributions',authenticate,async(req,res,next)=>{
+  if(req.user.role!=='admin')return fail(res,'FORBIDDEN',403);
+  try{
+   const {rows}=await pool.query(`SELECT a.order_id AS "orderId",o.order_number AS "orderNumber",o.status AS "orderStatus",
+    a.partner_id AS "partnerId",p.name AS "partnerName",p.promo_code AS "promoCode",
+    a.attribution_source AS "source",a.submitted_code AS "submittedCode",
+    a.percent_snapshot AS "percentSnapshot",a.attributed_total AS "attributedTotal",a.created_at AS "createdAt"
+    FROM om_partner_online_attributions a
+    JOIN om_online_orders o ON o.id=a.order_id
+    JOIN om_marketing_partners p ON p.id=a.partner_id
+    ORDER BY a.created_at DESC LIMIT 500`);
+   res.json({attributions:rows.map(r=>({...r,percentSnapshot:Number(r.percentSnapshot),attributedTotal:Number(r.attributedTotal),orderNumber:String(r.orderNumber)}))});
   }catch(e){next(e)}
  });
  // ORTOMED 08.60.2: order details and transactional edits. Admin only, no stock movement.
@@ -114,7 +157,7 @@ export function registerOnlineOrderRoutes(app,authenticate){
    const q=await c.query('SELECT * FROM om_online_orders WHERE id=$1 FOR UPDATE',[req.params.id]);
    if(!q.rowCount){await c.query('ROLLBACK');return fail(res,'ORDER_NOT_FOUND',404)}
    const old=q.rows[0];
-   if(old.status!=='pending'){await c.query('ROLLBACK');return fail(res,'ORDER_NOT_EDITABLE',409)}
+   if(!['pending','processing','stock_checked','assigned','ready'].includes(old.status)){await c.query('ROLLBACK');return fail(res,'ORDER_NOT_EDITABLE',409)}
    if(old.revision!==b.revision){await c.query('ROLLBACK');return fail(res,'ORDER_REVISION_CONFLICT',409)}
    if(old.customer_kind==='company'&&(!data.company_name||!/^\d{13}$/.test(data.company_idno)||!data.company_address)) {await c.query('ROLLBACK');return fail(res,'INVALID_CUSTOMER')}
    const previous=await c.query('SELECT variant_id,sku,product_name,size,side,quantity,unit_price FROM om_online_order_items WHERE order_id=$1 ORDER BY variant_id',[req.params.id]);
@@ -134,11 +177,39 @@ export function registerOnlineOrderRoutes(app,authenticate){
    const previousSnapshot={fields:Object.fromEntries(fields.map(f=>[f,old[f]])),items:previous.rows,total:old.total,revision:old.revision};
    const updates=fields.map((f,i)=>`${f}=$${i+1}`).join(',');
    await c.query(`UPDATE om_online_orders SET ${updates},subtotal=$14,total=$14,revision=revision+1,updated_at=now() WHERE id=$15`,[...fields.map(f=>data[f]),money(totalCents/100),req.params.id]);
+   // An attribution follows the corrected order total; the contractual percentage snapshot stays unchanged.
+   await c.query('UPDATE om_partner_online_attributions SET attributed_total=$2 WHERE order_id=$1',[req.params.id,money(totalCents/100)]);
    await c.query('DELETE FROM om_online_order_items WHERE order_id=$1',[req.params.id]);
    for(const i of lines)await c.query(`INSERT INTO om_online_order_items(order_id,variant_id,sku,product_name,size,side,quantity,unit_price,subtotal) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9)`,[req.params.id,i.variantId,i.sku,i.name,i.size,i.side,i.quantity,i.unitPrice,i.subtotal]);
    await c.query(`INSERT INTO om_online_order_history(order_id,actor_id,action,before_data,after_data) VALUES($1,$2,'edited',$3::jsonb,$4::jsonb)`,[req.params.id,req.user.id,JSON.stringify(previousSnapshot),JSON.stringify({fields:data,items:lines,total:money(totalCents/100),revision:old.revision+1})]);
    await c.query('COMMIT');return res.json({ok:true,revision:old.revision+1,total:totalCents/100});
   }catch(e){await c.query('ROLLBACK').catch(()=>{});next(e)}finally{c.release()}
+ });
+
+ // ORTOMED 08.61.2: controlled, audited status transitions. No stock or payment operations.
+ app.patch('/api/online-orders/:id/status',authenticate,async(req,res,next)=>{
+  if(req.user.role!=='admin')return fail(res,'FORBIDDEN',403);
+  if(!uuid.test(req.params.id))return fail(res,'INVALID_ID');
+  const {status,revision}=req.body??{};
+  const note=clean(req.body?.note??'',500);
+  if(typeof status!=='string'||!Object.hasOwn(orderTransitions,status)||!Number.isSafeInteger(revision)||revision<1||note===null)return fail(res,'INVALID_STATUS_CHANGE');
+  if(status==='cancelled'&&note.length<3)return fail(res,'CANCELLATION_REASON_REQUIRED');
+  const client=await pool.connect();
+  try{
+   await client.query('BEGIN');
+   const q=await client.query('SELECT id,status,revision,order_number,total FROM om_online_orders WHERE id=$1 FOR UPDATE',[req.params.id]);
+   if(!q.rowCount){await client.query('ROLLBACK');return fail(res,'ORDER_NOT_FOUND',404)}
+   const old=q.rows[0];
+   if(old.revision!==revision){await client.query('ROLLBACK');return fail(res,'ORDER_REVISION_CONFLICT',409)}
+   if(!orderTransitions[old.status]?.includes(status)) {await client.query('ROLLBACK');return fail(res,'INVALID_STATUS_TRANSITION',409)}
+   await client.query('UPDATE om_online_orders SET status=$2,revision=revision+1,updated_at=now() WHERE id=$1',[req.params.id,status]);
+   await client.query(`INSERT INTO om_online_order_history(order_id,actor_id,action,before_data,after_data)
+    VALUES($1,$2,'status_changed',$3::jsonb,$4::jsonb)`,[req.params.id,req.user.id,
+    JSON.stringify({status:old.status,revision:old.revision,total:Number(old.total)}),
+    JSON.stringify({status,note,revision:old.revision+1,total:Number(old.total)})]);
+   await client.query('COMMIT');
+   res.json({ok:true,status,revision:old.revision+1});
+  }catch(e){await client.query('ROLLBACK').catch(()=>{});next(e)}finally{client.release()}
  });
 
 }

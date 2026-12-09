@@ -1,5 +1,6 @@
 // ORTOMED 08.59.6. Run ONE instance with `npm run telegram` (long polling).
 import 'dotenv/config';
+import {createHash} from 'node:crypto';
 import {pool,audit} from './db.js';
 import {hashTelegramCode} from './telegramLink.js';
 const token=process.env.TELEGRAM_BOT_TOKEN;
@@ -30,6 +31,8 @@ async function activate(code,userId,chatId){
   if(!r.rowCount){await client.query('ROLLBACK');return false}
   const u=r.rows[0];
   // A Telegram account can be bound only to one doctor, and vice versa.
+  const partnerTaken=await client.query('SELECT 1 FROM om_partner_telegram_links WHERE telegram_user_id=$1',[userId]);
+  if(partnerTaken.rowCount){await client.query('ROLLBACK');return false}
   const taken=await client.query('SELECT doctor_id FROM om_telegram_doctor_links WHERE telegram_user_id=$1 AND doctor_id<>$2',[userId,u.doctor_id]);
   if(taken.rowCount){await client.query('ROLLBACK');return false}
   await client.query(`INSERT INTO om_telegram_doctor_links(doctor_id,auth_user_id,chat_id,telegram_user_id)
@@ -143,12 +146,153 @@ async function showCatalogProducts(chatId,key,page=0){
   reply_markup:{inline_keyboard:buttons}
  });
 }
+// Independent partner Telegram association: never reuse doctor credentials.
+const partnerHash=t=>createHash('sha256').update(t).digest('hex');
+async function activatePartner(code,userId,chatId){
+ const client=await pool.connect();try{
+  await client.query('BEGIN');
+  const r=await client.query(`SELECT c.partner_id FROM om_partner_telegram_codes c
+   JOIN om_marketing_partners p ON p.id=c.partner_id WHERE c.code_hash=$1 AND c.expires_at>now()
+   AND p.is_active=true FOR UPDATE OF c`,[partnerHash(code)]);
+  if(!r.rowCount){await client.query('ROLLBACK');return false}
+  const pid=r.rows[0].partner_id;
+  const doctor=await client.query('SELECT 1 FROM om_telegram_doctor_links WHERE telegram_user_id=$1',[userId]);
+  if(doctor.rowCount){await client.query('ROLLBACK');return false}
+  const existing=await client.query('SELECT partner_id FROM om_partner_telegram_links WHERE telegram_user_id=$1 AND partner_id<>$2',[userId,pid]);
+  if(existing.rowCount){await client.query('ROLLBACK');return false}
+  await client.query(`INSERT INTO om_partner_telegram_links(partner_id,telegram_user_id,chat_id)
+   VALUES($1,$2,$3) ON CONFLICT(partner_id) DO UPDATE SET telegram_user_id=excluded.telegram_user_id,
+   chat_id=excluded.chat_id,linked_at=now()`,[pid,userId,chatId]);
+  await client.query('DELETE FROM om_partner_telegram_codes WHERE partner_id=$1',[pid]);
+  await client.query('COMMIT');return true;
+ }catch(e){await client.query('ROLLBACK');if(e.code==='23505')return false;throw e}finally{client.release()}
+}
+async function linkedPartner(userId,chatId){
+ const r=await pool.query(`SELECT l.partner_id,p.name FROM om_partner_telegram_links l
+ JOIN om_marketing_partners p ON p.id=l.partner_id WHERE l.telegram_user_id=$1 AND l.chat_id=$2 AND p.is_active=true`,[userId,chatId]);
+ return r.rows[0]||null;
+}
+const PARTNER_BUTTONS={week:'📊 Raport săptămânal',month:'📈 Raport lunar',messages:'🔔 Mesaje noi',history:'📂 Istoric mesaje',catalog:'📦 Catalog ORTOMED',link:'🔗 Link referral',home:'🏠 Meniu principal'};
+const partnerMenu={keyboard:[[PARTNER_BUTTONS.week,PARTNER_BUTTONS.month],[PARTNER_BUTTONS.messages,PARTNER_BUTTONS.history],[PARTNER_BUTTONS.catalog,PARTNER_BUTTONS.link],[PARTNER_BUTTONS.home]],resize_keyboard:true,is_persistent:true};
+// 08.61.9: report intervals use Europe/Chisinau calendar week/month.
+// Referral visits are counted by UTC day in 08.61.8; figures near midnight can differ.
+async function partnerReferralStats(partnerId,period){
+ const range=period==='week'?'week':'month';
+ const {rows:[r]}=await pool.query(`WITH dates AS (
+  SELECT date_trunc($2, now() AT TIME ZONE 'Europe/Chisinau')::date AS start_day,
+  (date_trunc($2, now() AT TIME ZONE 'Europe/Chisinau') AT TIME ZONE 'Europe/Chisinau') AS start_ts
+ ), traffic AS (
+  SELECT COALESCE(SUM(v.visits),0)::bigint AS visits
+  FROM om_partner_referral_daily v CROSS JOIN dates d
+  WHERE v.partner_id=$1 AND v.day >= d.start_day
+    AND v.day <= (now() AT TIME ZONE 'Europe/Chisinau')::date
+ ), online_orders AS (
+  SELECT COUNT(*) FILTER(WHERE a.attribution_source='link')::int AS link_orders,
+    COUNT(*) FILTER(WHERE a.attribution_source='promo')::int AS promo_orders,
+    COUNT(*) FILTER(WHERE o.status='completed')::int AS completed_orders,
+    COALESCE(SUM(o.total) FILTER(WHERE o.status='completed'),0)::float8 AS completed_turnover
+  FROM om_partner_online_attributions a
+  JOIN om_online_orders o ON o.id=a.order_id CROSS JOIN dates d
+  WHERE a.partner_id=$1 AND a.created_at>=d.start_ts AND a.created_at<=now()
+ ), offline_sales AS (
+  SELECT COUNT(*)::int AS sales,
+    COALESCE(SUM(v.net_total),0)::float8 AS net_turnover,
+    COALESCE(SUM(v.refunded_total),0)::float8 AS returns_total
+  FROM om_partner_offline_finance_view v CROSS JOIN dates d
+  WHERE v.partner_id=$1 AND v.created_at>=d.start_ts AND v.created_at<=now()
+ )
+ SELECT traffic.visits::text AS visits,online_orders.*,offline_sales.*
+ FROM traffic CROSS JOIN online_orders CROSS JOIN offline_sales`,[partnerId,range]);
+ return r;
+}
+async function partnerReport(link,chatId,period){
+ const start=period==='week'?'week':'month';
+ const q=await pool.query(`SELECT state,count(*)::int AS n,COALESCE(sum(amount),0)::float8 AS total FROM om_partner_commissions
+ WHERE partner_id=$1 AND created_at >= (date_trunc($2,now() AT TIME ZONE 'Europe/Chisinau') AT TIME ZONE 'Europe/Chisinau')
+ GROUP BY state`,[link.partner_id,start]);
+ const off=await pool.query(`SELECT state,count(*)::int AS n,
+ COALESCE(sum(CASE WHEN state='approved' THEN approved_amount WHEN state='paid' THEN paid_amount ELSE commission END),0)::float8 AS total,
+ COALESCE(sum(overpaid_amount),0)::float8 AS overpaid
+ FROM om_partner_offline_finance_view WHERE partner_id=$1
+ AND created_at >= (date_trunc($2,now() AT TIME ZONE 'Europe/Chisinau') AT TIME ZONE 'Europe/Chisinau')
+ GROUP BY state`,[link.partner_id,start]);
+ const totals={estimated:0,approved:0,paid:0,void:0};let count=0;
+ for(const r of q.rows){if(r.state in totals)totals[r.state]+=Number(r.total);count+=r.n}
+ let offlineCount=0,offlineEstimated=0,offlineApproved=0,offlinePaid=0,overpaid=0;
+ for(const r of off.rows){offlineCount+=r.n;count+=r.n;if(r.state in totals)totals[r.state]+=Number(r.total);
+  if(r.state==='estimated')offlineEstimated+=Number(r.total);
+  if(r.state==='approved')offlineApproved+=Number(r.total);
+  if(r.state==='paid')offlinePaid+=Number(r.total);
+  overpaid+=Number(r.overpaid)}
+ let traffic='';
+ try{
+  const r=await partnerReferralStats(link.partner_id,period);
+  const visits=Number(r.visits),linkOrders=Number(r.link_orders),promoOrders=Number(r.promo_orders);
+  const ratio=visits?((linkOrders/visits)*100).toFixed(1)+'%':'—';
+  traffic=`\n\n🔗 Performanță referral\nVizite link: ${visits}\nComenzi prin link: ${linkOrders}\nComenzi prin cod promo: ${promoOrders}\nComenzi online finalizate: ${r.completed_orders}\nVânzări online finalizate: ${money(r.completed_turnover)}\nConversie orientativă (comenzi link / vizite): ${ratio}\n\n🏪 Magazin fizic\nVânzări POS: ${r.sales}\nVânzări POS nete: ${money(r.net_turnover)}\nRetururi POS: ${money(r.returns_total)}`;
+ }catch(e){console.error('Partner traffic report unavailable:',String(e.message).slice(0,160));traffic='\n\n⚠️ Statistica referral nu este disponibilă momentan.'}
+ return send(chatId,`📊 ORTOMED Partners — ${period==='week'?'săptămâna':'luna'} curentă\nComenzi și vânzări cu comision: ${count}\nCalculat: ${money(totals.estimated)}\nAprobat: ${money(totals.approved)}\nPlătit: ${money(totals.paid)}\nAnulat: ${money(totals.void)}\n\nDin magazine: ${offlineCount} vânzări\nCalculat POS: ${money(offlineEstimated)}\nAprobat POS: ${money(offlineApproved)}\nPlătit POS: ${money(offlinePaid)}\nAjustare după retur: ${money(overpaid)}${traffic}\n\nPerioada se referă la data vânzării/comenzii, nu data transferului. Vizitele sunt numărate pe zile UTC, nu vizitatori unici. Rata este orientativă. Nu toate comenzile finalizate sunt automat achitate.`,{reply_markup:partnerMenu});
+}
+async function partnerMessages(link,chatId,history=false){
+ const q=await pool.query(`SELECT b.id,b.title,b.message,r.read_at FROM om_partner_bulletin_recipients r
+ JOIN om_partner_bulletins b ON b.id=r.bulletin_id WHERE r.partner_id=$1 AND ${history?'r.read_at IS NOT NULL':'r.read_at IS NULL'}
+ ORDER BY b.created_at DESC LIMIT 10`,[link.partner_id]);
+ if(!q.rows.length)return send(chatId,history?'Nu există mesaje citite.':'✅ Nu aveți mesaje noi.',{reply_markup:partnerMenu});
+ for(const b of q.rows){await send(chatId,`🔔 ${b.title}\n\n${b.message.slice(0,1500)}`,b.read_at?{reply_markup:partnerMenu}:{reply_markup:{inline_keyboard:[[{text:'✅ Am citit',callback_data:'pread:'+b.id}]]}})}
+}
+async function handlePartner(link,chatId,cb,msg){
+ const action=cb?.data||'',t=msg?.text?.trim()||'';
+ if(cb){await call('answerCallbackQuery',{callback_query_id:cb.id}).catch(()=>{});
+  if(/^pread:[0-9a-f-]{36}$/.test(action)){
+   await pool.query('UPDATE om_partner_bulletin_recipients SET read_at=COALESCE(read_at,now()) WHERE partner_id=$1 AND bulletin_id=$2',[link.partner_id,action.slice(6)]);
+   if(cb.message?.message_id)await call('editMessageReplyMarkup',{chat_id:chatId,message_id:cb.message.message_id,reply_markup:{inline_keyboard:[]}}).catch(()=>{});
+   return;
+  }
+  if(action==='report:week')return partnerReport(link,chatId,'week');
+  if(action==='report:month')return partnerReport(link,chatId,'month');
+  if(action==='bulletins:list')return partnerMessages(link,chatId);
+  if(action==='bulletins:history')return partnerMessages(link,chatId,true);
+  if(action==='cat:home')return send(chatId,`Bună ziua, ${link.name}!`,{reply_markup:partnerMenu});
+  if(/^cats:\d{1,5}$/.test(action))return showCatalogCategories(chatId,Number(action.slice(5)));
+  if(/^cat:[0-9a-f]{32}:\d{1,5}$/.test(action)){const [,k,page]=action.split(':');return showCatalogProducts(chatId,k,Number(page))}
+ }
+ if(t===PARTNER_BUTTONS.week||t==='/week')return partnerReport(link,chatId,'week');
+ if(t===PARTNER_BUTTONS.month||t==='/month')return partnerReport(link,chatId,'month');
+ if(t===PARTNER_BUTTONS.messages||t==='/messages')return partnerMessages(link,chatId);
+ if(t===PARTNER_BUTTONS.history||t==='/history')return partnerMessages(link,chatId,true);
+ if(t===PARTNER_BUTTONS.catalog||t==='/catalog')return showCatalogCategories(chatId);
+ if(t===PARTNER_BUTTONS.link||t==='/link'){
+  const r=await pool.query('SELECT referral_slug,promo_code FROM om_marketing_partners WHERE id=$1',[link.partner_id]);
+  if(!r.rowCount)return;
+  return send(chatId,`🔗 https://ortomed.md/?ref=${r.rows[0].referral_slug}\nCod promo: ${r.rows[0].promo_code}`,{reply_markup:partnerMenu});
+ }
+ return send(chatId,`Bună ziua, ${link.name}! Alegeți o opțiune:`,{reply_markup:partnerMenu});
+}
+async function deliverPartnerMessages(){
+ const r=await pool.query(`SELECT b.id,b.title,b.message,l.chat_id,r.partner_id FROM om_partner_bulletin_recipients r
+ JOIN om_partner_bulletins b ON b.id=r.bulletin_id
+ JOIN om_partner_telegram_links l ON l.partner_id=r.partner_id
+ JOIN om_marketing_partners p ON p.id=r.partner_id
+ WHERE r.sent_at IS NULL AND p.is_active=true ORDER BY b.created_at LIMIT 20`);
+ for(const b of r.rows){try{
+  await send(b.chat_id,`🔔 ${b.title}\n\n${b.message.slice(0,1500)}`,{reply_markup:{inline_keyboard:[[{text:'✅ Am citit',callback_data:'pread:'+b.id}]]}});
+  await pool.query('UPDATE om_partner_bulletin_recipients SET sent_at=now() WHERE bulletin_id=$1 AND partner_id=$2',[b.id,b.partner_id]);
+ }catch(e){console.error('Partner Telegram delivery:',String(e.message).slice(0,120))}}
+}
 async function handle(update){
  const cb=update.callback_query,msg=update.message;
  if(!cb&&!msg)return;
  const chat=cb?.message?.chat||msg?.chat,user=cb?.from||msg?.from;
  if(chat?.type!=='private'||!user?.id)return;
  const chatId=chat.id, userId=user.id;
+ if(msg?.text?.startsWith('/start bp_')){
+  const value=msg.text.split(/\s+/)[1]?.slice(3)||'';
+  if(!/^[a-f0-9]{36}$/.test(value)||!await activatePartner(value,userId,chatId))return send(chatId,'Codul partenerului este invalid sau expirat. Generați altul din cabinet.');
+  return send(chatId,'✅ Cabinetul bloggerului a fost conectat.',{reply_markup:partnerMenu});
+ }
+ const blogger=await linkedPartner(userId,chatId);
+ if(blogger)return handlePartner(blogger,chatId,cb,msg);
+
  if(msg?.text?.startsWith('/start ')){
   const code=msg.text.split(/\s+/)[1]||'';
   if(!/^[a-f0-9]{36}$/.test(code)||!await activate(code,userId,chatId))return send(chatId,'Cod invalid sau expirat. Generați unul nou în cabinetul ORTOMED.');
@@ -253,7 +397,7 @@ async function main(){
      last=update.update_id;
      await lock.query("UPDATE om_telegram_runtime SET last_update_id=$1 WHERE name='poller'",[last]);
     }
-    if(Date.now()>=nextDelivery){await queueEvents();await deliver();nextDelivery=Date.now()+2500}
+    if(Date.now()>=nextDelivery){await queueEvents();await deliver();await deliverPartnerMessages();nextDelivery=Date.now()+2500}
    }catch(e){console.error('Telegram polling error:',String(e.message).slice(0,180));await delay(5000)}
   }
  }finally{await lock.query('SELECT pg_advisory_unlock(859101)').catch(()=>{});lock.release();await pool.end()}

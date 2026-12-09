@@ -1,5 +1,6 @@
 import {useEffect,useState} from 'react';
-import {Link,NavLink,useNavigate} from 'react-router-dom';
+import {Link,NavLink,useNavigate,useLocation} from 'react-router-dom';
+import {captureReferral} from '../store/partnerReferral';
 import {MapPin,Phone,Search,Headset,Truck,ShieldCheck,Heart,ShoppingCart,Menu,X,UserRound,Clock} from 'lucide-react';
 import {useTranslation} from 'react-i18next';
 import {useShopStore} from '../store/useShopStore';
@@ -9,7 +10,8 @@ const apiOrigin=(import.meta.env.VITE_API_ORIGIN||'http://localhost:8787').repla
 
 const nav=[['/','home'],['/produse','products'],['/oferte','offers'],['/despre-noi','about'],['/ghid-pacient','guide'],['/blog','blog'],['/contact','contact']] as const;
 export default function Header(){
- const {t,i18n}=useTranslation(); const navigate=useNavigate();
+ const {t,i18n}=useTranslation(); const navigate=useNavigate();const location=useLocation();
+ useEffect(()=>{captureReferral(location.search)},[location.search]);
  const [open,setOpen]=useState(false); const [catOpen,setCatOpen]=useState(false);const [query,setQuery]=useState('');
  const [catalogCategories,setCatalogCategories]=useState<string[]>([]);
  useEffect(()=>{const ctrl=new AbortController();fetch(`${apiOrigin}/api/public/catalog`,{signal:ctrl.signal}).then(async r=>{if(!r.ok)throw Error(String(r.status));return r.json()}).then((d:{products?:PublicVariant[]})=>setCatalogCategories([...new Set((d.products||[]).map(v=>v.category||'Altele'))].sort((a,b)=>a.localeCompare(b,'ro')))).catch(()=>{});return ()=>ctrl.abort()},[]);
