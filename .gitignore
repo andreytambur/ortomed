@@ -2,3 +2,12 @@
 **/.env
 **/.env.local
 **/.env.*.local
+
+# ORTOMED — environment and local configuration backups
+**/.env.production
+**/.env.backup
+**/..env.swp
+**/.env.swp
+
+# Local PM2 configuration (review before versioning)
+apps/api/ecosystem.config.mjs
