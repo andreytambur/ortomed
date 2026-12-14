@@ -23,7 +23,7 @@ export default function Header(){
   <div className="topbar"><div className="container topbar-inner">
    <span className="topbar-address"><MapPin size={15}/> Bălți, str. Decebal 126/4, etajul 2, biroul 5</span>
    <span className="topbar-hours"><Clock size={14}/> Luni – Vineri: 09:00 – 18:00</span>
-   <a href="tel:+37369123456"><Phone size={14}/> +373 69 123 456</a>
+   <a href="tel:+37361060503"><Phone size={14}/> +373 (610) 6 05 03</a>
    <div className="topbar-right"><div className="lang-control" aria-label="Language"><button className={i18n.language==='ro'?'selected':''} onClick={()=>changeLanguage('ro')}>RO</button><span>|</span><button className={i18n.language==='ru'?'selected':''} onClick={()=>changeLanguage('ru')}>RU</button></div><Link to="/partener"><UserRound size={16}/> <span>{t('partner')}</span></Link><Link to="/favorite"><Heart size={17}/> <span>{t('favorites')}</span><b className="small-bubble">{fav}</b></Link><Link to="/cos"><ShoppingCart size={19}/><b className="small-bubble">{count}</b></Link></div>
   </div></div>
   <div className="container main-header-row">
