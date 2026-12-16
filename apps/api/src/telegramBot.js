@@ -86,15 +86,26 @@ const categoryKeyboard=(rows,page)=>{
  return {inline_keyboard:keys};
 };
 async function showCatalogCategories(chatId,page=0){
- const {rows}=await pool.query(`SELECT md5(btrim(category)) AS key,btrim(category) AS category,count(*)::int AS total
-  FROM om_products WHERE is_active=true GROUP BY btrim(category) ORDER BY btrim(category) COLLATE "C"`);
- if(!rows.length)return send(chatId,'📦 Catalogul nu conține încă produse active.',{reply_markup:menu});
+ const {rows}=await pool.query(`SELECT md5(btrim(p.category)) AS key,
+  btrim(p.category) AS category,count(*)::int AS total
+  FROM om_products p
+  WHERE p.is_active=true AND p.retail_price>0
+  AND EXISTS (
+   SELECT 1 FROM om_product_variants v
+   JOIN om_inventory i ON i.variant_id=v.id
+   WHERE v.product_id=p.id AND v.is_active=true
+   AND i.branch_id='central' AND i.quantity>0
+  )
+  GROUP BY btrim(p.category)
+  ORDER BY btrim(p.category) COLLATE "C"`);
+ if(!rows.length)return send(chatId,'�� Momentan nu sunt produse disponibile în stoc.',{reply_markup:menu});
  const pages=Math.max(1,Math.ceil(rows.length/CATEGORY_PAGE_SIZE));
  const current=Math.max(0,Math.min(page,pages-1));
- return send(chatId,`📦 Catalog ORTOMED\nSelectați categoria dorită.\nPagina ${current+1} din ${pages}.`,{
+ return send(chatId,`�� Catalog ORTOMED\nSelectați categoria dorită.\nPagina ${current+1} din ${pages}.`,{
   reply_markup:categoryKeyboard(rows,current)
  });
 }
+
 async function sendCatalogPhoto(chatId,row,caption){
  // Fetch only linked product photos from the same PostgreSQL database.
  const r=await pool.query('SELECT mime_type,image_data FROM om_product_photos WHERE product_id=$1',[row.id]);
@@ -115,25 +126,45 @@ async function sendCatalogPhoto(chatId,row,caption){
 }
 async function showCatalogProducts(chatId,key,page=0){
  if(!/^[a-f0-9]{32}$/.test(key))return showCatalogCategories(chatId);
- const found=await pool.query(`SELECT btrim(category) AS category FROM om_products
-  WHERE is_active=true AND md5(btrim(category))=$1 LIMIT 1`,[key]);
- if(!found.rows.length)return send(chatId,'Categoria nu mai este disponibilă. Deschideți catalogul din nou.',{
-  reply_markup:{inline_keyboard:[[{text:'📂 Categorii',callback_data:'cats:0'}]]}
+ const available=`p.is_active=true AND p.retail_price>0
+  AND EXISTS (
+   SELECT 1 FROM om_product_variants av
+   JOIN om_inventory ai ON ai.variant_id=av.id
+   WHERE av.product_id=p.id AND av.is_active=true
+   AND ai.branch_id='central' AND ai.quantity>0
+  )`;
+ const found=await pool.query(`SELECT btrim(p.category) AS category
+  FROM om_products p
+  WHERE ${available} AND md5(btrim(p.category))=$1 LIMIT 1`,[key]);
+ if(!found.rows.length)return send(chatId,'Categoria nu mai are produse disponibile în stoc. Deschideți catalogul din nou.',{
+  reply_markup:{inline_keyboard:[[{text:'�� Categorii',callback_data:'cats:0'}]]}
  });
  const category=found.rows[0].category;
- const count=await pool.query(`SELECT count(*)::int AS n FROM om_products
-  WHERE is_active=true AND md5(btrim(category))=$1`,[key]);
+ const count=await pool.query(`SELECT count(*)::int AS n
+  FROM om_products p
+  WHERE ${available} AND md5(btrim(p.category))=$1`,[key]);
  const total=count.rows[0].n;
  const pages=Math.max(1,Math.ceil(total/CATALOG_PAGE_SIZE));
  const current=Math.max(0,Math.min(page,pages-1));
  const {rows}=await pool.query(`SELECT p.id,p.sku,p.name,p.retail_price AS price,
-  COALESCE((SELECT string_agg(DISTINCT v.size,', ' ORDER BY v.size) FROM om_product_variants v
-            WHERE v.product_id=p.id AND v.is_active=true),'') AS sizes
-  FROM om_products p WHERE p.is_active=true AND md5(btrim(p.category))=$1
-  ORDER BY p.name,p.sku LIMIT $2 OFFSET $3`,[key,CATALOG_PAGE_SIZE,current*CATALOG_PAGE_SIZE]);
- await send(chatId,`📦 ${catalogCategoryName(category)} — pagina ${current+1} din ${pages}`);
+  COALESCE((
+   SELECT string_agg(s.label,', ' ORDER BY s.label)
+   FROM (
+    SELECT DISTINCT v.size ||
+     CASE WHEN v.side='Universal' THEN '' ELSE ' / ' || v.side END AS label
+    FROM om_product_variants v
+    JOIN om_inventory i ON i.variant_id=v.id
+    WHERE v.product_id=p.id AND v.is_active=true
+     AND i.branch_id='central' AND i.quantity>0
+   ) s
+  ),'') AS sizes
+  FROM om_products p
+  WHERE ${available} AND md5(btrim(p.category))=$1
+  ORDER BY p.name,p.sku LIMIT $2 OFFSET $3`,
+  [key,CATALOG_PAGE_SIZE,current*CATALOG_PAGE_SIZE]);
+ await send(chatId,`�� ${catalogCategoryName(category)} — pagina ${current+1} din ${pages}`);
  for(const [i,p] of rows.entries()){
-  const caption=`${current*CATALOG_PAGE_SIZE+i+1}. ${p.name}\nSKU: ${p.sku}\nPreț retail: ${money(p.price)}${p.sizes?'\nMărimi: '+p.sizes:''}`;
+  const caption=`${current*CATALOG_PAGE_SIZE+i+1}. ${p.name}\nSKU: ${p.sku}\nPreț retail: ${money(p.price)}${p.sizes?'\nMărimi disponibile: '+p.sizes:''}`;
   await sendCatalogPhoto(chatId,p,caption);
  }
  const buttons=[];
@@ -141,11 +172,12 @@ async function showCatalogProducts(chatId,key,page=0){
  if(current>0)navigation.push({text:'◀ Înapoi',callback_data:`cat:${key}:${current-1}`});
  if(current<pages-1)navigation.push({text:'Înainte ▶',callback_data:`cat:${key}:${current+1}`});
  if(navigation.length)buttons.push(navigation);
- buttons.push([{text:'📂 Toate categoriile',callback_data:'cats:0'}]);
+ buttons.push([{text:'�� Toate categoriile',callback_data:'cats:0'}]);
  return send(chatId,`Pagina ${current+1} din ${pages} · ${total} produse`,{
   reply_markup:{inline_keyboard:buttons}
  });
 }
+
 // Independent partner Telegram association: never reuse doctor credentials.
 const partnerHash=t=>createHash('sha256').update(t).digest('hex');
 async function activatePartner(code,userId,chatId){
