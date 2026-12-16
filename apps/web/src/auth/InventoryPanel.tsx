@@ -11,7 +11,7 @@ type Movement={id:string;sku:string;name:string;size:string;side:string;delta:nu
 const emptyProduct=()=>({sku:'',name:'',category:'',purchasePrice:'0',retailPrice:'0'});
 const emptyEdit=()=>({name:'',category:'',purchasePrice:'0',retailPrice:'0',active:true});
 const categoryKey=(value:string)=>value.trim().replace(/\s+/g,' ').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLocaleLowerCase('ro');
-const pickerStyle={border:'1px solid #d0e2ed',borderRadius:12,padding:14,margin:'16px 0',background:'#f6fafc'} as const;
+const pickerStyle={border:'1px solid #d0e2ed',borderRadius:12,padding:18,margin:'16px 0',background:'#f6fafc'} as const;
 
 function CategoryPicker({label,value,onChange,categories,disabled=false}:{label:string;value:string;onChange:(value:string)=>void;categories:string[];disabled?:boolean}){
  const exact=categories.find(c=>categoryKey(c)===categoryKey(value));
@@ -32,6 +32,33 @@ function CategoryPicker({label,value,onChange,categories,disabled=false}:{label:
  </label>;
 }
 
+type PagerProps={page:number;pageSize:number;total:number;sizes:number[];onPage:(page:number)=>void;onSize:(size:number)=>void};
+const pagerWrapStyle={display:'flex',alignItems:'center',justifyContent:'space-between',gap:12,flexWrap:'wrap',margin:'12px 0 22px',padding:'12px 14px',border:'1px solid #dbe8f0',borderRadius:12,background:'#f7fafc'} as const;
+const compactButtonStyle={border:'1px solid #c4d8e6',borderRadius:8,padding:'8px 12px',background:'#fff',color:'#143a55',cursor:'pointer'} as const;
+function InventoryPager({page,pageSize,total,sizes,onPage,onSize}:PagerProps){
+ const pages=Math.max(1,Math.ceil(total/pageSize));
+ const active=Math.min(page,pages);
+ const from=total===0?0:(active-1)*pageSize+1;
+ const to=Math.min(active*pageSize,total);
+ const first=Math.max(1,Math.min(active-2,pages-4));
+ const visible=Array.from({length:Math.min(5,pages-first+1)},(_,i)=>first+i);
+ return <nav aria-label="Paginare tabel" style={pagerWrapStyle}>
+  <span style={{color:'#456176',fontSize:13}}>Afișare <strong>{from}–{to}</strong> din <strong>{total}</strong></span>
+  <div style={{display:'flex',alignItems:'center',gap:8,flexWrap:'wrap'}}>
+   <label style={{display:'inline-flex',alignItems:'center',gap:7,fontSize:13}}>Rânduri / pagină
+    <select aria-label="Rânduri pe pagină" value={pageSize} onChange={e=>onSize(Number(e.target.value))} style={{border:'1px solid #c4d8e6',borderRadius:8,padding:'7px 9px',background:'#fff',width:'auto'}}>
+     {sizes.map(size=><option key={size} value={size}>{size}</option>)}
+    </select>
+   </label>
+   <button type="button" style={compactButtonStyle} disabled={active===1} onClick={()=>onPage(active-1)}>Înapoi</button>
+   {first>1&&<span aria-hidden="true">…</span>}
+   {visible.map(n=><button type="button" key={n} aria-current={n===active?'page':undefined} onClick={()=>onPage(n)} style={{...compactButtonStyle,minWidth:35,background:n===active?'#086eaa':'#fff',color:n===active?'#fff':'#143a55',borderColor:n===active?'#086eaa':'#c4d8e6'}}>{n}</button>)}
+   {visible[visible.length-1]<pages&&<span aria-hidden="true">…</span>}
+   <button type="button" style={compactButtonStyle} disabled={active===pages} onClick={()=>onPage(active+1)}>Înainte</button>
+  </div>
+ </nav>;
+}
+const tableHeaderStyle={position:'sticky',top:0,background:'#f7fafc',zIndex:1} as const;
 export default function InventoryPanel({user}:{user:AuthUser}){
  const admin=user.role==='admin';
  const [branches,setBranches]=useState<Branch[]>([]),[branchId,setBranchId]=useState(user.branchId||'central');
@@ -45,6 +72,12 @@ export default function InventoryPanel({user}:{user:AuthUser}){
  const [photoFile,setPhotoFile]=useState<File|null>(null),[photoVersion,setPhotoVersion]=useState(0);
  const [gallery,setGallery]=useState<GalleryPhoto[]>([]),[galleryFile,setGalleryFile]=useState<File|null>(null),[galleryVersion,setGalleryVersion]=useState(0);
  const [filter,setFilter]=useState(''),[busy,setBusy]=useState(false),[error,setError]=useState(''),[notice,setNotice]=useState('');
+ const [stockPage,setStockPage]=useState(1),[stockPageSize,setStockPageSize]=useState(20);
+ const [stockSort,setStockSort]=useState<'sku'|'name'|'quantity'|'price'>('sku');
+ const [stockSortDirection,setStockSortDirection]=useState<'asc'|'desc'>('asc');
+ const [logPage,setLogPage]=useState(1),[logPageSize,setLogPageSize]=useState(15);
+ const [logSearch,setLogSearch]=useState(''),[logOperator,setLogOperator]=useState('');
+ const [logDateFrom,setLogDateFrom]=useState(''),[logDateTo,setLogDateTo]=useState('');
  const reload=useCallback(async()=>{
   try{const [c,m]=await Promise.all([
    api<Catalog>(`/api/inventory/catalog?branchId=${encodeURIComponent(branchId)}`),
@@ -165,13 +198,51 @@ export default function InventoryPanel({user}:{user:AuthUser}){
   void action(async()=>{await api(`/api/inventory/products/${encodeURIComponent(currentId)}/gallery/order`,{method:'POST',body:JSON.stringify({ids:reordered})});await reloadGallery(currentId)},'Ordinea fotografiilor a fost salvată.');
  };
  const filtered=useMemo(()=>catalog?.products.filter(p=>(p.sku+' '+p.name).toLowerCase().includes(filter.toLowerCase()))||[],[catalog,filter]);
+ const stockRows=useMemo(()=>{
+  const variants=catalog?.variants||[];
+  const selectedIds=new Set(filtered.map(p=>p.id));
+  const byId=new Map(filtered.map(p=>[p.id,p]));
+  const rows=variants.filter(v=>v.active&&selectedIds.has(v.productId)).map(v=>({variant:v,product:byId.get(v.productId)!}));
+  const factor=stockSortDirection==='asc'?1:-1;
+  rows.sort((a,b)=>{
+   let diff=0;
+   if(stockSort==='quantity')diff=a.variant.quantity-b.variant.quantity;
+   else if(stockSort==='price')diff=Number(a.product.retailPrice)-Number(b.product.retailPrice);
+   else if(stockSort==='name')diff=a.product.name.localeCompare(b.product.name,'ro',{numeric:true});
+   else diff=a.product.sku.localeCompare(b.product.sku,'ro',{numeric:true});
+   return factor*(diff||a.product.sku.localeCompare(b.product.sku,'ro',{numeric:true})||a.variant.size.localeCompare(b.variant.size,'ro',{numeric:true})||a.variant.side.localeCompare(b.variant.side,'ro'));
+  });
+  return rows;
+ },[catalog,filtered,stockSort,stockSortDirection]);
+ const stockPages=Math.max(1,Math.ceil(stockRows.length/stockPageSize));
+ const safeStockPage=Math.min(stockPage,stockPages);
+ const visibleStockRows=stockRows.slice((safeStockPage-1)*stockPageSize,safeStockPage*stockPageSize);
+ const sortedFilteredMoves=useMemo(()=>{
+  const q=logSearch.trim().toLocaleLowerCase('ro'),operator=logOperator.trim().toLocaleLowerCase('ro');
+  const from=logDateFrom?new Date(`${logDateFrom}T00:00:00`).getTime():-Infinity;
+  const to=logDateTo?new Date(`${logDateTo}T23:59:59.999`).getTime():Infinity;
+  return moves.filter(m=>{
+   const time=new Date(m.createdAt).getTime();
+   return (!q||[m.sku,m.name,m.size,m.side,m.reason].some(x=>String(x||'').toLocaleLowerCase('ro').includes(q)))
+    &&(!operator||String(m.operator||'').toLocaleLowerCase('ro').includes(operator))&&time>=from&&time<=to;
+  }).sort((a,b)=>new Date(b.createdAt).getTime()-new Date(a.createdAt).getTime());
+ },[moves,logSearch,logOperator,logDateFrom,logDateTo]);
+ const logPages=Math.max(1,Math.ceil(sortedFilteredMoves.length/logPageSize));
+ const safeLogPage=Math.min(logPage,logPages);
+ const visibleMoves=sortedFilteredMoves.slice((safeLogPage-1)*logPageSize,safeLogPage*logPageSize);
+ const changeStockSort=(key:typeof stockSort)=>{
+  if(stockSort===key)setStockSortDirection(x=>x==='asc'?'desc':'asc');
+  else {setStockSort(key);setStockSortDirection('asc')}
+  setStockPage(1);
+ };
+ const sortArrow=(key:typeof stockSort)=>stockSort===key?(stockSortDirection==='asc'?' ↑':' ↓'):'';
  const productTitle=current?`${current.sku} — ${current.name}`:'Niciun produs selectat';
  return <section className="om-auth-panel">
   <h2>Catalog și stocuri · PostgreSQL</h2>
   <p>Produse, mărimi, partea L/R/Universal și stoc pe filială. Selectați produsul o singură dată pentru fotografii, variante și corecții.</p>
   <div className="om-auth-form-grid">
-   <label>Filială<select value={branchId} disabled={!admin} onChange={e=>{setBranchId(e.target.value);setAdjust({variantId:'',delta:'',reason:''})}}>{admin?branches.map(b=><option key={b.id} value={b.id}>{b.name}</option>):<option value={branchId}>{catalog?.branch?.name||branchId}</option>}</select></label>
-   <label>Căutare în tabelul de stoc<input value={filter} onChange={e=>setFilter(e.target.value)} placeholder="SKU / produs" /></label>
+   <label>Filială<select value={branchId} disabled={!admin} onChange={e=>{setBranchId(e.target.value);setStockPage(1);setLogPage(1);setAdjust({variantId:'',delta:'',reason:''})}}>{admin?branches.map(b=><option key={b.id} value={b.id}>{b.name}</option>):<option value={branchId}>{catalog?.branch?.name||branchId}</option>}</select></label>
+   <label>Căutare în tabelul de stoc<input value={filter} onChange={e=>{setFilter(e.target.value);setStockPage(1)}} placeholder="SKU / produs" /></label>
    <button type="button" onClick={()=>void reload()} disabled={busy}>Actualizează datele</button>
   </div>
   {error&&<p className="om-auth-error" role="alert">{error}</p>}{notice&&<p role="status">{notice}</p>}
@@ -188,13 +259,13 @@ export default function InventoryPanel({user}:{user:AuthUser}){
    <div style={pickerStyle}>
     <div style={{display:'flex',justifyContent:'space-between',alignItems:'center',gap:12,flexWrap:'wrap'}}>
      <div><strong>Produs curent · Gestionare completă</strong><p style={{margin:'5px 0'}}>Căutați după SKU sau nume. Se aplică automat la editare, fotografii, variante și stoc.</p></div>
-     <button type="button" disabled={busy} onClick={resetWorkspace}>Finalizează produsul / Produs următor</button>
+     <button type="button" disabled={busy} style={{...compactButtonStyle,padding:'10px 16px',fontWeight:600}} onClick={resetWorkspace}>Finalizează produsul / Produs următor</button>
     </div>
-    <form onSubmit={e=>{e.preventDefault();const exact=products.find(p=>p.sku.toLowerCase()===searchProduct.trim().toLowerCase());const first=exact||searchMatches[0];if(first)chooseProduct(first);else setError('Nu am găsit produsul.')}}>
-     <label>Caută produs după SKU sau denumire
+    <form style={{display:'flex',alignItems:'flex-end',gap:12,flexWrap:'wrap',marginTop:14}} onSubmit={e=>{e.preventDefault();const exact=products.find(p=>p.sku.toLowerCase()===searchProduct.trim().toLowerCase());const first=exact||searchMatches[0];if(first)chooseProduct(first);else setError('Nu am găsit produsul.')}}>
+     <label style={{flex:'1 1 300px',display:'grid',gap:6}}>Caută produs după SKU sau denumire
       <input value={searchProduct} autoComplete="off" placeholder="Ex.: HL52069 sau orteză" onChange={e=>{setSearchProduct(e.target.value);setSearchOpen(true)}} onFocus={()=>setSearchOpen(true)}/>
      </label>
-     <button type="submit" disabled={busy||!searchMatches.length} style={{marginTop:8}}>Selectează produsul</button>
+     <button type="submit" disabled={busy||!searchMatches.length} style={{flex:'0 0 auto',minHeight:42,padding:'10px 18px',borderRadius:9,background:'#0875ad',color:'white',border:0,cursor:'pointer'}}>Selectează produsul</button>
     </form>
     {searchOpen&&searchProduct.trim()&&<div style={{marginTop:8,maxHeight:240,overflowY:'auto',background:'white',border:'1px solid #cbddeb',borderRadius:9}}>
      {searchMatches.map(p=><button type="button" key={p.id} disabled={busy} onClick={()=>chooseProduct(p)} style={{display:'block',width:'100%',textAlign:'left',padding:'10px 12px',background:currentId===p.id?'#e5f5fb':'white',color:'#15344a',border:'none',borderBottom:'1px solid #e5edf2',cursor:'pointer'}}><strong>{p.sku}</strong> — {p.name}{!p.active?' · INACTIV':''}{p.hasPhoto?' · 📷':''}</button>)}
@@ -262,13 +333,38 @@ export default function InventoryPanel({user}:{user:AuthUser}){
    {!current&&<p style={{margin:'14px 0'}}>După crearea sau selectarea unui produs, aici vor apărea editarea, fotografiile, variantele și corecția de stoc.</p>}
   </>}
   <h3>Stoc disponibil · {catalog?.branch.name||branchId}</h3>
-  <div className="om-auth-table-wrap"><table><thead><tr><th>SKU</th><th>Produs</th><th>Mărime</th><th>Parte</th><th>Disponibil</th><th>Retail MDL</th></tr></thead><tbody>
-   {filtered.flatMap(p=>(catalog?.variants||[]).filter(v=>v.productId===p.id&&v.active).map(v=><tr key={v.id}><td><strong>{p.sku}</strong></td><td>{p.name}</td><td>{v.size}</td><td>{v.side}</td><td>{v.quantity}</td><td>{p.retailPrice}</td></tr>))}
-   {filtered.length===0&&<tr><td colSpan={6}>Nu există produse în catalogul serverului.</td></tr>}
+  <p style={{margin:'-4px 0 10px',color:'#536d80',fontSize:13}}>Sortați după SKU, produs, cantitate sau preț. Căutarea de mai sus filtrează toate paginile.</p>
+  <div className="om-auth-table-wrap" style={{maxHeight:'min(72vh,900px)',overflow:'auto'}}><table><thead><tr>
+   <th style={tableHeaderStyle}><button type="button" onClick={()=>changeStockSort('sku')} style={{...compactButtonStyle,border:0,padding:0,background:'transparent'}}>SKU{sortArrow('sku')}</button></th>
+   <th style={tableHeaderStyle}><button type="button" onClick={()=>changeStockSort('name')} style={{...compactButtonStyle,border:0,padding:0,background:'transparent'}}>Produs{sortArrow('name')}</button></th>
+   <th style={tableHeaderStyle}>Mărime</th><th style={tableHeaderStyle}>Parte</th>
+   <th style={tableHeaderStyle}><button type="button" onClick={()=>changeStockSort('quantity')} style={{...compactButtonStyle,border:0,padding:0,background:'transparent'}}>Disponibil{sortArrow('quantity')}</button></th>
+   <th style={tableHeaderStyle}><button type="button" onClick={()=>changeStockSort('price')} style={{...compactButtonStyle,border:0,padding:0,background:'transparent'}}>Retail MDL{sortArrow('price')}</button></th>
+  </tr></thead><tbody>
+   {visibleStockRows.map(({product:p,variant:v})=><tr key={v.id}><td><strong>{p.sku}</strong></td><td>{p.name}</td><td>{v.size}</td><td>{v.side}</td><td>{v.quantity}</td><td>{p.retailPrice}</td></tr>)}
+   {!stockRows.length&&<tr><td colSpan={6}>Nu există variante de stoc pentru căutarea curentă.</td></tr>}
   </tbody></table></div>
+  <InventoryPager page={safeStockPage} pageSize={stockPageSize} total={stockRows.length} sizes={[20,50,100]} onPage={setStockPage} onSize={size=>{setStockPageSize(size);setStockPage(1)}}/>
   <h3>Jurnalul ultimelor corecții</h3>
-  <div className="om-auth-table-wrap"><table><thead><tr><th>Data</th><th>Produs</th><th>Schimbare</th><th>Stoc</th><th>Motiv</th><th>Operator</th></tr></thead><tbody>
-   {moves.map(m=><tr key={m.id}><td>{new Date(m.createdAt).toLocaleString('ro-RO')}</td><td>{m.sku} · {m.size} · {m.side}</td><td>{m.delta>0?'+':''}{m.delta}</td><td>{m.beforeQuantity} → {m.afterQuantity}</td><td>{m.reason}</td><td>{m.operator}</td></tr>)}
+  <div style={{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(190px,1fr))',gap:12,margin:'12px 0'}}>
+   <label style={{display:'grid',gap:5,fontSize:13}}>Căutare SKU / produs / motiv
+    <input value={logSearch} onChange={e=>{setLogSearch(e.target.value);setLogPage(1)}} placeholder="SKU, produs sau motiv"/>
+   </label>
+   <label style={{display:'grid',gap:5,fontSize:13}}>Operator
+    <input value={logOperator} onChange={e=>{setLogOperator(e.target.value);setLogPage(1)}} placeholder="Numele operatorului"/>
+   </label>
+   <label style={{display:'grid',gap:5,fontSize:13}}>De la data
+    <input type="date" value={logDateFrom} max={logDateTo||undefined} onChange={e=>{setLogDateFrom(e.target.value);setLogPage(1)}}/>
+   </label>
+   <label style={{display:'grid',gap:5,fontSize:13}}>Până la data
+    <input type="date" value={logDateTo} min={logDateFrom||undefined} onChange={e=>{setLogDateTo(e.target.value);setLogPage(1)}}/>
+   </label>
+  </div>
+  <div style={{display:'flex',justifyContent:'flex-end',margin:'0 0 10px'}}><button type="button" style={compactButtonStyle} onClick={()=>{setLogSearch('');setLogOperator('');setLogDateFrom('');setLogDateTo('');setLogPage(1)}}>Resetează filtrele</button></div>
+  <div className="om-auth-table-wrap" style={{maxHeight:'min(72vh,900px)',overflow:'auto'}}><table><thead><tr><th style={tableHeaderStyle}>Data</th><th style={tableHeaderStyle}>Produs</th><th style={tableHeaderStyle}>Schimbare</th><th style={tableHeaderStyle}>Stoc</th><th style={tableHeaderStyle}>Motiv</th><th style={tableHeaderStyle}>Operator</th></tr></thead><tbody>
+   {visibleMoves.map(m=><tr key={m.id}><td>{new Date(m.createdAt).toLocaleString('ro-RO')}</td><td>{m.sku} · {m.size} · {m.side}</td><td>{m.delta>0?'+':''}{m.delta}</td><td>{m.beforeQuantity} → {m.afterQuantity}</td><td title={m.reason} style={{overflowWrap:'anywhere'}}>{m.reason}</td><td>{m.operator}</td></tr>)}
+   {!visibleMoves.length&&<tr><td colSpan={6}>Nu există operațiuni pentru filtrele selectate.</td></tr>}
   </tbody></table></div>
+  <InventoryPager page={safeLogPage} pageSize={logPageSize} total={sortedFilteredMoves.length} sizes={[15,30,50]} onPage={setLogPage} onSize={size=>{setLogPageSize(size);setLogPage(1)}}/>
  </section>;
 }
