@@ -34,3 +34,24 @@
   .product-card .ort-product-sku__label { font-size: 10px; }
   .product-card .ort-product-sku__value { font-size: 12px; }
 }
+
+
+/* Consistent readable SKU in legacy ProductCard tiles, if this layout is used. */
+.product-card .ort-product-sku {
+  padding: 7px 10px;
+  border: 1px solid #73bfd2;
+  border-left: 4px solid #00aabb;
+  border-radius: 7px;
+  background: #e8f7fb;
+  color: #063c72;
+}
+.product-card .ort-product-sku__label,
+.product-card .ort-product-sku__value {
+  font-size: 15px;
+  font-weight: 800;
+  line-height: 1.3;
+}
+@media (max-width: 600px) {
+  .product-card .ort-product-sku__label,
+  .product-card .ort-product-sku__value {font-size: 14px;}
+}
