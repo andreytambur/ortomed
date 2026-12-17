@@ -1,64 +1,96 @@
-/* Scoped to the home category grid to avoid disturbing product cards or other site styles. */
-.ortomed-real-home .om-home-categories-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:20px;width:100%;}
-.ortomed-real-home .om-home-category-card{box-sizing:border-box;aspect-ratio:1/1;min-width:0;min-height:0;display:flex;flex-direction:column;overflow:hidden;border:1px solid #e2ebee;border-radius:16px;background:#fff;text-decoration:none;color:#203b4a;box-shadow:0 5px 18px rgba(20,50,65,.07);transition:transform .2s ease,box-shadow .2s ease,border-color .2s ease;}
-.ortomed-real-home .om-home-category-card:hover{transform:translateY(-3px);border-color:#b6d4db;box-shadow:0 12px 26px rgba(20,50,65,.13);}
-.ortomed-real-home .om-home-category-card:focus-visible{outline:3px solid #1595a6;outline-offset:3px;}
-.ortomed-real-home .om-home-category-media{display:flex;flex:1 1 auto;min-height:0;align-items:center;justify-content:center;overflow:hidden;background:#f7fafb;}
-.ortomed-real-home .om-home-category-media img{display:block;width:100%;height:100%;object-fit:contain;box-sizing:border-box;padding:7px;transition:transform .25s ease;}
-.ortomed-real-home .om-home-category-card:hover .om-home-category-media img{transform:scale(1.035);}
-.ortomed-real-home .om-home-category-empty{font-size:13px;padding:12px;text-align:center;color:#758b95;}
-.ortomed-real-home .om-home-category-footer{box-sizing:border-box;display:flex;align-items:center;justify-content:space-between;gap:10px;flex:0 0 auto;min-height:58px;padding:9px 13px;border-top:1px solid #edf2f4;background:#fff;}
-.ortomed-real-home .om-home-category-title{font-size:clamp(12px,1.12vw,16px);line-height:1.25;font-weight:700;overflow-wrap:anywhere;}
-.ortomed-real-home .om-home-category-count{display:inline-flex;align-items:center;justify-content:center;flex:0 0 auto;min-width:26px;min-height:26px;border-radius:999px;background:#ecf5f7;color:#397588;font-size:12px;font-weight:700;padding:2px 5px;}
-@media(max-width:900px){.ortomed-real-home .om-home-categories-grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;}}
-@media(max-width:600px){.ortomed-real-home .om-home-categories-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:11px;}.ortomed-real-home .om-home-category-card{border-radius:12px;}.ortomed-real-home .om-home-category-footer{min-height:52px;padding:7px 9px;}.ortomed-real-home .om-home-category-title{font-size:12px;}.ortomed-real-home .om-home-category-count{min-width:22px;min-height:22px;font-size:11px;}}
-@media(prefers-reduced-motion:reduce){.ortomed-real-home .om-home-category-card,.ortomed-real-home .om-home-category-media img{transition:none;}}
-
-
-/* ORTOMED: prominent, centered category names — 2026-12-17 */
-.ortomed-real-home .om-home-category-footer{
-  position:relative;
-  justify-content:center;
-  min-height:64px;
-  padding:10px 42px;
-  background:linear-gradient(110deg,#eef8fb 0%,#e4f5f8 100%);
-  border-top:2px solid #0aa6b6;
-  text-align:center;
+/* ORTOMED — category cards ONLY. No header, banner, promo or footer overrides. */
+.ortomed-real-home .om-home-categories-grid {
+  display:grid;
+  grid-template-columns:repeat(5,minmax(0,1fr));
+  gap:14px;
+  width:100%;
+  margin-top:18px;
 }
+.ortomed-real-home .om-home-category-card {
+  display:flex;
+  align-items:center;
+  box-sizing:border-box;
+  min-width:0;
+  min-height:124px;
+  gap:11px;
+  padding:12px;
+  border:1px solid #e4edf1;
+  border-radius:24px;
+  background:#fff;
+  color:#083961;
+  text-decoration:none;
+  box-shadow:0 5px 13px rgba(12,55,79,.07),0 2px 3px rgba(12,55,79,.025);
+  transition:transform .18s ease,box-shadow .18s ease,border-color .18s ease;
+}
+.ortomed-real-home .om-home-category-card:hover {
+  transform:translateY(-3px);
+  border-color:#56c4cf;
+  box-shadow:0 12px 23px rgba(12,55,79,.12);
+}
+.ortomed-real-home .om-home-category-card:focus-visible {
+  outline:3px solid #0aa5b5;
+  outline-offset:3px;
+}
+.ortomed-real-home .om-home-category-media {
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  flex:0 0 46%;
+  width:46%;
+  aspect-ratio:1 / 1;
+  min-width:0;
+  overflow:hidden;
+  border-radius:50%;
+  background:radial-gradient(circle at 50% 40%,#fff 30%,#f0f6f8 100%);
+  border:1px solid #e9f1f4;
+}
+.ortomed-real-home .om-home-category-media img {
+  display:block;
+  width:100%;height:100%;
+  object-fit:contain;
+  padding:4px;
+  box-sizing:border-box;
+  transition:transform .2s ease;
+}
+.ortomed-real-home .om-home-category-card:hover .om-home-category-media img{transform:scale(1.045);}
+.ortomed-real-home .om-home-category-empty{font-size:10px;text-align:center;padding:5px;color:#708796;}
+.ortomed-real-home .om-home-category-info{
+  flex:1 1 0;
+  min-width:0;
+  display:flex;
+  flex-direction:column;
+  align-items:flex-start;
+  justify-content:center;
+  gap:7px;
+}
+.ortomed-real-home .om-home-category-icon{color:#008d9e;flex:none;}
 .ortomed-real-home .om-home-category-title{
   display:block;
   width:100%;
-  color:#073b68;
+  color:#07385f;
+  text-align:left;
+  font-size:clamp(12px,.94vw,15px);
   font-weight:800;
-  font-size:clamp(13px,1.1vw,17px);
-  line-height:1.3;
-  text-align:center;
+  line-height:1.22;
+  overflow-wrap:anywhere;
 }
-.ortomed-real-home .om-home-category-count{
-  position:absolute;
-  right:10px;
-  top:50%;
-  transform:translateY(-50%);
-  background:#fff;
-  color:#087e91;
-  border:1px solid #a9dae0;
+@media(max-width:1190px){
+  .ortomed-real-home .om-home-categories-grid{grid-template-columns:repeat(4,minmax(0,1fr));}
 }
-.ortomed-real-home .om-home-category-card:hover .om-home-category-footer{
-  background:#dcf2f6;
+@media(max-width:890px){
+  .ortomed-real-home .om-home-categories-grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;}
 }
-@media(max-width:600px){
-  .ortomed-real-home .om-home-category-footer{
-    min-height:60px;
-    padding:8px 29px;
-  }
-  .ortomed-real-home .om-home-category-title{
-    font-size:12px;
-  }
-  .ortomed-real-home .om-home-category-count{
-    right:5px;
-    min-width:20px;
-    min-height:20px;
-    font-size:10px;
-    padding:2px;
-  }
+@media(max-width:620px){
+  .ortomed-real-home .om-home-categories-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;}
+  .ortomed-real-home .om-home-category-card{border-radius:17px;padding:9px;min-height:94px;gap:8px;}
+  .ortomed-real-home .om-home-category-icon{width:20px;height:20px;}
+  .ortomed-real-home .om-home-category-title{font-size:11px;}
+}
+@media(max-width:370px){
+  .ortomed-real-home .om-home-categories-grid{grid-template-columns:1fr;}
+  .ortomed-real-home .om-home-category-title{font-size:14px;}
+}
+@media(prefers-reduced-motion:reduce){
+  .ortomed-real-home .om-home-category-card,
+  .ortomed-real-home .om-home-category-media img{transition:none;}
 }
