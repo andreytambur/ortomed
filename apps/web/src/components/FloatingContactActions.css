@@ -1,0 +1,48 @@
+/* ORTOMED public floating actions — no change to homepage layout. */
+.om-floating-actions{
+  position:fixed;
+  z-index:70;
+  right:clamp(12px,2vw,28px);
+  bottom:calc(18px + env(safe-area-inset-bottom, 0px));
+  display:flex;
+  flex-direction:column;
+  align-items:flex-end;
+  gap:12px;
+  pointer-events:none;
+}
+.om-floating-action{
+  pointer-events:auto;
+  display:inline-flex;
+  align-items:center;
+  justify-content:flex-start;
+  gap:11px;
+  min-width:166px;
+  min-height:52px;
+  padding:5px 16px 5px 5px;
+  border:1px solid rgba(255,255,255,.48);
+  border-radius:999px;
+  box-shadow:0 8px 24px rgba(3,38,77,.22);
+  color:#fff;
+  font:700 14px/1.25 Inter,Arial,sans-serif;
+  text-decoration:none;
+  transition:transform .18s ease, box-shadow .18s ease, filter .18s ease;
+}
+.om-floating-action--call{background:#087d99}
+.om-floating-action--route{background:#064578}
+.om-floating-action__icon{
+  display:grid;place-items:center;flex:none;
+  width:42px;height:42px;border-radius:50%;background:rgba(255,255,255,.17);
+}
+.om-floating-action__label{white-space:nowrap}
+.om-floating-action:hover{transform:translateY(-2px);box-shadow:0 12px 30px rgba(3,38,77,.29);filter:brightness(1.07)}
+.om-floating-action:focus-visible{outline:3px solid #27e8eb;outline-offset:3px}
+@media(max-width:640px){
+  .om-floating-actions{right:12px;bottom:calc(14px + env(safe-area-inset-bottom, 0px));gap:9px}
+  .om-floating-action{min-width:0;min-height:52px;padding:4px 12px 4px 4px;font-size:12px;gap:8px}
+  .om-floating-action__icon{height:44px;width:44px}
+}
+@media(max-width:360px){
+  .om-floating-action{min-width:52px;width:52px;padding:4px;justify-content:center}
+  .om-floating-action__label{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap}
+}
+@media(prefers-reduced-motion:reduce){.om-floating-action{transition:none}}
