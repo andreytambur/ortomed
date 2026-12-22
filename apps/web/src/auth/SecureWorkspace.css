@@ -20,3 +20,37 @@
 .om-bulletin-recipient-list {margin:8px 0 12px;font-size:13px;line-height:1.8}
 .om-bulletin-read-action {margin-top:12px}
 .om-bulletin-read-ok {color:#237344;font-size:13px}
+
+/* Product edit: keep SKU aligned with all other product fields. */
+.om-inventory-edit-form {
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  align-items: start;
+  gap: 16px;
+}
+.om-inventory-edit-form > label { min-width: 0; }
+.om-inventory-edit-form > label > input,
+.om-inventory-edit-form > label > select { min-height: 46px; }
+.om-inventory-edit-actions {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  margin-top: 2px;
+}
+.om-inventory-edit-actions > button { min-width: 230px; }
+.om-inventory-edit-actions > small {
+  color: #587388;
+  font-size: 12px;
+  font-weight: 400;
+}
+@media (max-width: 1350px) {
+  .om-inventory-edit-form { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+@media (max-width: 760px) {
+  .om-inventory-edit-form { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 480px) {
+  .om-inventory-edit-form { grid-template-columns: minmax(0, 1fr); }
+  .om-inventory-edit-actions > button { width: 100%; min-width: 0; }
+}

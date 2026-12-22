@@ -191,19 +191,23 @@ export function registerInventoryRoutes(app,authenticate){
    await client.query('COMMIT');res.status(201).json({id:rows[0].id});
   }catch(e){await client.query('ROLLBACK');if(e.code==='23505')return bad(res,'SKU_EXISTS',409);next(e)}finally{client.release()}
  });
- // ORTOMED 08.60.5.0: admin product editing. SKU is deliberately immutable so
- // existing sales, orders and accounting references cannot be silently rewritten.
+ // SKU is a business-facing label, not the internal product identity.
+ // Product UUIDs, variant UUIDs, stock, sales and order references remain stable.
  app.patch('/api/inventory/products/:productId',authenticate,async(req,res,next)=>{
   if(!adminOnly(req,res))return;
   if(!uuid.test(req.params.productId))return bad(res,'INVALID_ID');
   const body=req.body;
-  if(!body||typeof body!=='object'||Array.isArray(body)||
-     Object.keys(body).sort().join(',')!=='active,category,name,purchasePrice,retailPrice')
-   return bad(res,'INVALID_PRODUCT_EDIT');
+  if(!body||typeof body!=='object'||Array.isArray(body))return bad(res,'INVALID_PRODUCT_EDIT');
+  const keys=Object.keys(body).sort().join(',');
+  if(keys!=='active,category,name,purchasePrice,retailPrice'&&
+     keys!=='active,category,name,purchasePrice,retailPrice,sku')return bad(res,'INVALID_PRODUCT_EDIT');
   const name=plain(body.name,240);
   const category=body.category===''?'':plain(body.category,100);
   const purchase=money(body.purchasePrice),retail=money(body.retailPrice);
-  if(!name||name.length<2||category===null||purchase===null||retail===null||typeof body.active!=='boolean')
+  const hasSku=Object.prototype.hasOwnProperty.call(body,'sku');
+  const sku=hasSku?plain(body.sku,64):null;
+  if(!name||name.length<2||category===null||purchase===null||retail===null||
+     typeof body.active!=='boolean'||(hasSku&&(!sku||!/^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/.test(sku))))
    return bad(res,'INVALID_PRODUCT_EDIT');
   const client=await pool.connect();
   try{
@@ -212,20 +216,25 @@ export function registerInventoryRoutes(app,authenticate){
     FROM om_products WHERE id=$1 FOR UPDATE`,[req.params.productId]);
    if(!oldResult.rowCount){await client.query('ROLLBACK');return bad(res,'NOT_FOUND',404)}
    const old=oldResult.rows[0];
-   const updated=await client.query(`UPDATE om_products SET name=$2,category=$3,
-    purchase_price=$4,retail_price=$5,is_active=$6,updated_at=now()
+   const newSku=hasSku?sku:old.sku;
+   if(newSku!==old.sku){
+    const collision=await client.query('SELECT id FROM om_products WHERE lower(sku)=lower($1) AND id<>$2 LIMIT 1',[newSku,old.id]);
+    if(collision.rowCount){await client.query('ROLLBACK');return bad(res,'SKU_EXISTS',409)}
+   }
+   const updated=await client.query(`UPDATE om_products SET sku=$2,name=$3,category=$4,
+    purchase_price=$5,retail_price=$6,is_active=$7,updated_at=now()
     WHERE id=$1 RETURNING id,sku,name,category,purchase_price AS "purchasePrice",
     retail_price AS "retailPrice",is_active AS active`,
-    [req.params.productId,name,category,purchase,retail,body.active]);
+    [old.id,newSku,name,category,purchase,retail,body.active]);
    await audit(client,req.user.id,'INVENTORY_PRODUCT_UPDATED',null,{
-    productId:old.id,sku:old.sku,
-    before:{name:old.name,category:old.category,purchasePrice:old.purchase_price,
+    productId:old.id,sku:old.sku,newSku,
+    before:{sku:old.sku,name:old.name,category:old.category,purchasePrice:old.purchase_price,
      retailPrice:old.retail_price,active:old.is_active},
-    after:{name,category,purchasePrice:purchase,retailPrice:retail,active:body.active}
+    after:{sku:newSku,name,category,purchasePrice:purchase,retailPrice:retail,active:body.active}
    });
    await client.query('COMMIT');
    res.json({product:updated.rows[0]});
-  }catch(e){await client.query('ROLLBACK').catch(()=>{});next(e)}finally{client.release()}
+  }catch(e){await client.query('ROLLBACK').catch(()=>{});if(e.code==='23505')return bad(res,'SKU_EXISTS',409);next(e)}finally{client.release()}
  });
  app.post('/api/inventory/products/:productId/variants',authenticate,async(req,res,next)=>{
   if(!adminOnly(req,res))return;

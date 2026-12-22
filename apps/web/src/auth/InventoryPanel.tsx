@@ -9,7 +9,7 @@ type Catalog={branch:{id:string;name:string};products:Product[];variants:Variant
 type GalleryPhoto={id:string;sortOrder:number};
 type Movement={id:string;sku:string;name:string;size:string;side:string;delta:number;beforeQuantity:number;afterQuantity:number;reason:string;operator:string;createdAt:string};
 const emptyProduct=()=>({sku:'',name:'',category:'',purchasePrice:'0',retailPrice:'0'});
-const emptyEdit=()=>({name:'',category:'',purchasePrice:'0',retailPrice:'0',active:true});
+const emptyEdit=()=>({sku:'',name:'',category:'',purchasePrice:'0',retailPrice:'0',active:true});
 const categoryKey=(value:string)=>value.trim().replace(/\s+/g,' ').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLocaleLowerCase('ro');
 const pickerStyle={border:'1px solid #d0e2ed',borderRadius:12,padding:18,margin:'16px 0',background:'#f6fafc'} as const;
 
@@ -100,7 +100,7 @@ export default function InventoryPanel({user}:{user:AuthUser}){
  };
  const chooseProduct=(p:Product)=>{
   setCurrentId(p.id);setSearchProduct(p.sku);setSearchOpen(false);
-  setEdit({name:p.name,category:p.category||'',purchasePrice:String(p.purchasePrice??'0'),retailPrice:String(p.retailPrice),active:p.active});
+  setEdit({sku:p.sku,name:p.name,category:p.category||'',purchasePrice:String(p.purchasePrice??'0'),retailPrice:String(p.retailPrice),active:p.active});
   setVariant({size:'Universal',side:'Universal'});setAdjust({variantId:'',delta:'',reason:''});
   setPhotoFile(null);setGalleryFile(null);setGallery([]);setError('');setNotice('');
  };
@@ -135,11 +135,13 @@ export default function InventoryPanel({user}:{user:AuthUser}){
  };
  const saveEdit=(e:FormEvent)=>{e.preventDefault();if(!currentId)return;
   if(!edit.category.trim()){setError('Categoria este obligatorie.');return}
-  const payload={...edit,name:edit.name.trim(),category:normalizeCategory(edit.category)};
+  const payload={...edit,sku:edit.sku.trim().toUpperCase(),name:edit.name.trim(),category:normalizeCategory(edit.category)};
+  if(!/^[A-Z0-9][A-Z0-9._-]{0,63}$/.test(payload.sku)){setError('SKU invalid. Folosiți 1–64 caractere: litere, cifre, -, _ sau .');return}
+  if(payload.sku!==current?.sku && !window.confirm(`Schimbați SKU din ${current?.sku} în ${payload.sku}? Identitatea produsului și stocurile rămân neschimbate.`))return;
   void action(async()=>{
    await api(`/api/inventory/products/${encodeURIComponent(currentId)}`,{method:'PATCH',body:JSON.stringify(payload)});
-   setEdit(payload);
-  },'Produsul a fost actualizat.');
+   setEdit(payload);setSearchProduct(payload.sku);
+  },payload.sku!==current?.sku?'SKU actualizat. Stocurile și istoricul produsului au fost păstrate.':'Produsul a fost actualizat.');
  };
  const createVariant=(e:FormEvent)=>{e.preventDefault();if(!currentId)return;
   void action(async()=>{
@@ -275,14 +277,15 @@ export default function InventoryPanel({user}:{user:AuthUser}){
    </div>
    {current&&<>
     <h3>Gestionează produsul selectat</h3>
-    <p>SKU nu se modifică. Categoria se alege din lista existentă sau se creează explicit una nouă.</p>
-    <form className="om-auth-form-grid" onSubmit={saveEdit} key={currentId}>
+    <p>Administratorul poate corecta SKU. Identificatorul intern, stocurile și istoricul produsului rămân neschimbate. Codul nou trebuie să fie unic.</p>
+    <form className="om-auth-form-grid om-inventory-edit-form" onSubmit={saveEdit} key={currentId}>
+     <label>Cod produs / SKU<input required maxLength={64} value={edit.sku} onChange={e=>setEdit(x=>({...x,sku:e.target.value}))} autoCapitalize="characters" spellCheck={false}/></label>
      <label>Denumire<input required minLength={2} maxLength={240} value={edit.name} onChange={e=>setEdit(x=>({...x,name:e.target.value}))}/></label>
      <CategoryPicker label="Categorie" categories={categories} value={edit.category} onChange={v=>setEdit(x=>({...x,category:v}))} disabled={busy}/>
      <label>Preț achiziție (MDL)<input required type="number" min="0" max="999999999999" step="0.01" value={edit.purchasePrice} onChange={e=>setEdit(x=>({...x,purchasePrice:e.target.value}))}/></label>
      <label>Preț retail (MDL)<input required type="number" min="0" max="999999999999" step="0.01" value={edit.retailPrice} onChange={e=>setEdit(x=>({...x,retailPrice:e.target.value}))}/></label>
      <label>Vizibilitate<select value={edit.active?'active':'inactive'} onChange={e=>setEdit(x=>({...x,active:e.target.value==='active'}))}><option value="active">Activ · vizibil doar dacă există stoc</option><option value="inactive">Inactiv · ascuns din catalog</option></select></label>
-     <button type="submit" disabled={busy||!edit.name.trim()||!edit.category.trim()}>Salvează modificările</button>
+     <div className="om-inventory-edit-actions"><button type="submit" disabled={busy||!edit.sku.trim()||!edit.name.trim()||!edit.category.trim()}>Salvează modificările</button><small>Schimbarea SKU este înregistrată în jurnalul administratorului.</small></div>
     </form>
     <h3>Fotografie produs · PostgreSQL / Telegram</h3>
     <p><strong>Produs:</strong> {productTitle}. Pentru alt SKU folosiți căutarea «Produs curent» de mai sus.</p>
