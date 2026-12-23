@@ -54,3 +54,40 @@
   .om-inventory-edit-form { grid-template-columns: minmax(0, 1fr); }
   .om-inventory-edit-actions > button { width: 100%; min-width: 0; }
 }
+
+/* ORTOMED POS: product search, quick variant selection */
+.om-pos-picker{display:grid;gap:16px;margin:18px 0 22px;max-width:100%}
+.om-pos-search-area{position:relative;max-width:900px}
+.om-pos-search-area>label,.om-pos-sale-actions label{display:flex;flex-direction:column;gap:7px;color:#163954;font-size:13px;font-weight:750}
+.om-pos-searchbox{position:relative;display:flex;align-items:center}
+.om-pos-searchbox input{width:100%;min-width:0;border:1px solid #b7cedd;border-radius:11px;background:#fff;color:#153850;padding:15px 45px 15px 45px;font-size:15px;outline:none;box-sizing:border-box}
+.om-pos-searchbox input:focus{border-color:#007bad;box-shadow:0 0 0 3px #007bad1a}
+.om-pos-search-icon{position:absolute;left:15px;font-size:27px;color:#497b99;line-height:1;pointer-events:none}
+.om-pos-clear{position:absolute;right:7px;width:35px;height:35px;border:0;border-radius:8px;background:#edf5fa;color:#345c76;font-size:24px;cursor:pointer}
+.om-pos-results{position:absolute;z-index:30;left:0;right:0;top:100%;margin-top:6px;max-height:360px;overflow:auto;background:#fff;border:1px solid #bdd4e3;border-radius:12px;box-shadow:0 15px 30px #12426722;padding:5px}
+.om-pos-result{display:flex;justify-content:space-between;align-items:center;gap:18px;width:100%;padding:11px 13px;cursor:pointer;background:#fff;border:0;border-radius:8px;color:#153850;text-align:left}
+.om-pos-result:hover,.om-pos-result.is-active{background:#eaf5fb}
+.om-pos-product-text,.om-pos-product-info{display:flex;flex-direction:column;gap:4px;min-width:0}
+.om-pos-product-text>strong{font-size:14px;color:#075b8e}
+.om-pos-product-text>span{font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.om-pos-product-info{text-align:right;flex-shrink:0;font-size:13px}
+.om-pos-product-info small{font-size:11px;color:#607e93}
+.om-pos-empty{padding:8px 12px!important;font-size:13px}
+.om-pos-hint{display:block;color:#607e93;font-size:11px;padding:7px 12px 5px}
+.om-pos-selection{padding:16px 18px;background:#f2f8fc;border:1px solid #d2e4ef;border-radius:12px}
+.om-pos-selected-header{display:flex;justify-content:space-between;align-items:flex-start;gap:15px;margin-bottom:15px;color:#123957}
+.om-pos-selected-header>div{display:flex;flex-direction:column;gap:5px}
+.om-pos-selected-header span{font-size:13px;color:#4f6a7e}
+.om-pos-variant-caption{display:block;margin-bottom:9px;color:#476b85;font-size:12px;font-weight:700}
+.om-pos-variants{display:flex;flex-wrap:wrap;gap:8px}
+.om-pos-variant{display:flex;flex-direction:column;align-items:center;gap:4px;min-width:85px;padding:10px 14px;background:#fff;color:#163f60;border:1px solid #b9d2e2;border-radius:9px;cursor:pointer}
+.om-pos-variant small{font-size:11px;color:#58758c}
+.om-pos-variant:hover{border-color:#0086b1;background:#f5fbff}
+.om-pos-variant.is-selected{color:#fff;background:#0075a7;border-color:#0075a7}
+.om-pos-variant.is-selected small{color:#e4f8ff}
+.om-pos-sale-actions{display:grid;grid-template-columns:minmax(110px,160px) minmax(170px,280px) minmax(140px,220px);gap:12px;align-items:end}
+.om-pos-sale-actions input{width:100%;padding:12px 13px;border:1px solid #bdcedd;border-radius:9px;background:#fff;color:#132f4e;font-size:14px;box-sizing:border-box}
+.om-pos-sale-actions button{padding:13px 15px;border:0;border-radius:9px;cursor:pointer;font-weight:700;background:#006ca4;color:#fff}
+.om-pos-sale-actions button:disabled{opacity:.55;cursor:not-allowed}
+.om-pos-sale-actions .om-pos-refresh{background:#e6f3fa;color:#075b8a;border:1px solid #b9d5e6}
+@media(max-width:600px){.om-pos-sale-actions{grid-template-columns:1fr 1fr}.om-pos-sale-actions label{grid-column:1 / -1}.om-pos-result{gap:8px}.om-pos-product-text>span{max-width:180px}.om-pos-product-info small{font-size:10px}.om-pos-selected-header{flex-wrap:wrap}}

@@ -10,6 +10,7 @@ type DoctorChoice={id:string;name:string;specialization:string};
 type Shift={id:string;branchId:string;status:'open'|'closed'};
 type CartLine={variantId:string;quantity:number};
 const money=(n:number)=>`${n.toFixed(2)} MDL`;
+const normalizeSearch=(value:string)=>value.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLocaleLowerCase('ro-MD').trim();
 const paymentLabels={cash:'Numerar',card:'Card',bank:'Transfer bancar'};
 export default function SalesPanel({user}:{user:AuthUser}){
  const requestId=useRef<string>(crypto.randomUUID());
@@ -21,6 +22,9 @@ export default function SalesPanel({user}:{user:AuthUser}){
  const [partnerName,setPartnerName]=useState('');
  const [checkingPromo,setCheckingPromo]=useState(false);
  const [variantId,setVariantId]=useState(''),[quantity,setQuantity]=useState('1'),[cart,setCart]=useState<CartLine[]>([]);
+ const [search,setSearch]=useState(''),[productId,setProductId]=useState(''),[searchOpen,setSearchOpen]=useState(false),[activeResult,setActiveResult]=useState(0);
+ const searchRef=useRef<HTMLInputElement>(null);
+ const searchAreaRef=useRef<HTMLDivElement>(null);
  const [method,setMethod]=useState<'cash'|'card'|'bank'>('cash'),[note,setNote]=useState('');
  const [busy,setBusy]=useState(false),[error,setError]=useState(''),[notice,setNotice]=useState('');
  const refresh=useCallback(async()=>{
@@ -31,15 +35,41 @@ export default function SalesPanel({user}:{user:AuthUser}){
  },[branchId]);
  useEffect(()=>{let live=true;api<{doctors:DoctorChoice[]}>('/api/medical/choices').then(r=>{if(live)setDoctors(r.doctors)}).catch(e=>{if(live)setError(errorMessage(e))});return()=>{live=false}},[]);
  useEffect(()=>{let live=true;api<BranchListResponse>('/api/branches').then(r=>{if(live)setBranches(r.branches)}).catch(e=>{if(live)setError(errorMessage(e))});return()=>{live=false}},[]);
- useEffect(()=>{setCart([]);setVariantId('');void refresh().catch(e=>setError(errorMessage(e)))},[refresh]);
+ useEffect(()=>{setCart([]);setVariantId('');setProductId('');setSearch('');setSearchOpen(false);void refresh().catch(e=>setError(errorMessage(e)))},[refresh]);
+ useEffect(()=>{
+  const closeOutside=(event:PointerEvent)=>{
+   if(event.target instanceof Node&&!searchAreaRef.current?.contains(event.target))setSearchOpen(false);
+  };
+  document.addEventListener('pointerdown',closeOutside);
+  return()=>document.removeEventListener('pointerdown',closeOutside);
+ },[]);
  const enriched=useMemo(()=>cart.map(item=>{const variant=catalog?.variants.find(v=>v.id===item.variantId);const product=catalog?.products.find(p=>p.id===variant?.productId);return {...item,variant,product,subtotal:Number(product?.retailPrice||0)*item.quantity}}),[cart,catalog]);
  const total=enriched.reduce((sum,line)=>sum+line.subtotal,0);
  const available=(catalog?.variants||[]).filter(v=>v.active&&v.quantity>0).map(v=>({v,product:catalog?.products.find(p=>p.id===v.productId)})).filter(x=>x.product&&Number(x.product.retailPrice)>0);
- const selected=available.find(x=>x.v.id===variantId);
+ const productsAvailable=useMemo(()=>{
+  const activeIds=new Set((catalog?.variants||[]).filter(v=>v.active&&v.quantity>0).map(v=>v.productId));
+  return (catalog?.products||[]).filter(p=>activeIds.has(p.id)&&Number(p.retailPrice)>0);
+ },[catalog]);
+ const matchingProducts=useMemo(()=>{
+  const terms=normalizeSearch(search).split(/\s+/).filter(Boolean);
+  return productsAvailable.filter(p=>{
+   const full=normalizeSearch(`${p.sku} ${p.name}`);
+   return terms.every(term=>full.includes(term));
+  }).sort((a,b)=>{
+   const aSku=normalizeSearch(a.sku),bSku=normalizeSearch(b.sku),q=normalizeSearch(search);
+   const score=(sku:string)=>sku===q?0:sku.startsWith(q)?1:2;
+   return score(aSku)-score(bSku)||aSku.localeCompare(bSku);
+  }).slice(0,10);
+ },[productsAvailable,search]);
+ const chosenProduct=productsAvailable.find(p=>p.id===productId);
+ const productVariants=available.filter(x=>x.product?.id===productId);
+ const selected=productVariants.find(x=>x.v.id===variantId);
+ const chooseProduct=(p:Product)=>{setProductId(p.id);setSearch(`${p.sku} — ${p.name}`);setSearchOpen(false);searchRef.current?.blur();setActiveResult(0);setVariantId('');setQuantity('1');setError('')};
+ const chooseVariant=(id:string)=>{setVariantId(id);setQuantity('1');setError('')};
  const open=shifts.some(s=>s.branchId===branchId&&s.status==='open');
  const add=(e:FormEvent)=>{e.preventDefault();const qty=Number(quantity);const already=cart.find(i=>i.variantId===variantId)?.quantity||0;
   if(!selected||!Number.isSafeInteger(qty)||qty<=0||qty+already>selected.v.quantity){setError('Cantitatea depășește stocul disponibil.');return}
-  requestId.current=crypto.randomUUID();setCart(old=>old.some(i=>i.variantId===variantId)?old.map(i=>i.variantId===variantId?{...i,quantity:i.quantity+qty}:i):[...old,{variantId,quantity:qty}]);setVariantId('');setQuantity('1');setError('');};
+  requestId.current=crypto.randomUUID();setCart(old=>old.some(i=>i.variantId===variantId)?old.map(i=>i.variantId===variantId?{...i,quantity:i.quantity+qty}:i):[...old,{variantId,quantity:qty}]);setVariantId('');setQuantity('1');setProductId('');setSearch('');setSearchOpen(false);setActiveResult(0);setError('');searchRef.current?.blur();};
  const submit=async()=>{if(!open||busy||!cart.length)return;setBusy(true);setError('');setNotice('');
   try{const result=await api<{id:string;total:string}>('/api/sales',{method:'POST',body:JSON.stringify({requestId:requestId.current,branchId,items:cart,paymentMethod:method,note,doctorId:doctorId||null,promoCode:promoCode||null})});setNotice(`Vânzarea a fost înregistrată: ${result.total} MDL · ${result.id}`);setCart([]);requestId.current=crypto.randomUUID();setNote('');setDoctorId('');setPromoCode('');setPartnerName('');await refresh()}
   catch(e){setError(errorMessage(e));await refresh().catch(()=>{})}finally{setBusy(false)}
@@ -49,7 +79,50 @@ export default function SalesPanel({user}:{user:AuthUser}){
  {admin?<label>Filiala<select value={branchId} onChange={e=>{requestId.current=crypto.randomUUID();setBranchId(e.target.value)}}>{branches.filter(b=>b.active).map(b=><option value={b.id} key={b.id}>{b.name}</option>)}</select></label>:<p>Filiala atribuită: <strong>{branches.find(b=>b.id===branchId)?.name||branchId}</strong></p>}
  <p><strong>Tură de casă:</strong> {open?'Deschisă':'Închisă — deschideți-o în «Casă și ture» înainte de vânzare.'}</p>
  {error&&<p className="om-auth-error" role="alert">{error}</p>}{notice&&<p role="status">{notice}</p>}
- <form className="om-auth-form-grid" onSubmit={add}><label>SKU / mărime / parte<select value={variantId} required onChange={e=>setVariantId(e.target.value)}><option value="">Selectați produsul</option>{available.map(({v,product})=><option value={v.id} key={v.id}>{product?.sku} — {product?.name} · {v.size} / {v.side} · {v.quantity} buc. · {product?.retailPrice} MDL</option>)}</select></label><label>Cantitate<input type="number" min="1" step="1" required value={quantity} onChange={e=>setQuantity(e.target.value)}/></label><button type="submit" disabled={!open||busy||!selected}>Adaugă în bon</button><button type="button" disabled={busy} onClick={()=>void refresh().catch(e=>setError(errorMessage(e)))}>Actualizează</button></form>
+ <div className="om-pos-picker">
+  <div className="om-pos-search-area" ref={searchAreaRef}>
+   <label htmlFor="om-pos-search">Caută produs după SKU sau denumire</label>
+   <div className="om-pos-searchbox">
+    <span aria-hidden="true" className="om-pos-search-icon">⌕</span>
+    <input id="om-pos-search" ref={searchRef} type="search" autoComplete="off" value={search} placeholder="Ex.: ARK2101, genunchieră, ciorapi..."
+     role="combobox" aria-expanded={searchOpen} aria-controls="om-pos-results" aria-autocomplete="list" aria-activedescendant={searchOpen&&matchingProducts[activeResult]?`om-pos-result-${matchingProducts[activeResult].id}`:undefined}
+     onClick={()=>setSearchOpen(true)} onChange={e=>{setSearch(e.target.value);setProductId('');setVariantId('');setActiveResult(0);setSearchOpen(true)}}
+     onKeyDown={e=>{
+      if(e.key==='Escape'){setSearchOpen(false);return}
+      if(e.key==='ArrowDown'){e.preventDefault();setSearchOpen(true);setActiveResult(i=>Math.min(i+1,matchingProducts.length-1));return}
+      if(e.key==='ArrowUp'){e.preventDefault();setActiveResult(i=>Math.max(i-1,0));return}
+      if(e.key==='Enter'&&searchOpen&&matchingProducts[activeResult]){e.preventDefault();chooseProduct(matchingProducts[activeResult])}
+     }}/>
+    {search&&<button className="om-pos-clear" type="button" aria-label="Șterge căutarea" onClick={()=>{setSearch('');setProductId('');setVariantId('');setActiveResult(0);setSearchOpen(true);searchRef.current?.focus()}}>×</button>}
+   </div>
+   {searchOpen&&<div id="om-pos-results" role="listbox" aria-label="Produse găsite" className="om-pos-results">
+    {matchingProducts.map((p,i)=>{
+     const items=available.filter(x=>x.product?.id===p.id);
+     const count=items.reduce((sum,x)=>sum+x.v.quantity,0);
+     return <button type="button" role="option" aria-selected={i===activeResult} id={`om-pos-result-${p.id}`} key={p.id} className={`om-pos-result${i===activeResult?' is-active':''}`} onMouseEnter={()=>setActiveResult(i)} onClick={()=>chooseProduct(p)}>
+      <span className="om-pos-product-text"><strong>{p.sku}</strong><span>{p.name}</span></span>
+      <span className="om-pos-product-info"><strong>{money(Number(p.retailPrice))}</strong><small>{count} buc. · {items.length} variante</small></span>
+     </button>
+    })}
+    {!matchingProducts.length&&<p className="om-pos-empty">Niciun produs în stoc nu corespunde căutării.</p>}
+    {matchingProducts.length>0&&<small className="om-pos-hint">Se afișează maximum 10 rezultate. Tastează mai multe caractere pentru a restrânge căutarea.</small>}
+   </div>}
+  </div>
+  {chosenProduct&&<div className="om-pos-selection">
+   <div className="om-pos-selected-header"><div><strong>{chosenProduct.sku}</strong><span>{chosenProduct.name}</span></div><strong>{money(Number(chosenProduct.retailPrice))}</strong></div>
+   <span className="om-pos-variant-caption">Alege mărimea și partea · stocul filialei selectate</span>
+   <div className="om-pos-variants" role="group" aria-label="Mărime și parte">
+    {productVariants.map(({v})=><button type="button" key={v.id} className={`om-pos-variant${variantId===v.id?' is-selected':''}`} aria-pressed={variantId===v.id} onClick={()=>chooseVariant(v.id)}>
+     <strong>{v.size}{v.side&&v.side!=='Universal'?` / ${v.side}`:''}</strong><small>{v.quantity} buc.</small>
+    </button>)}
+   </div>
+  </div>}
+  <form className="om-pos-sale-actions" onSubmit={add}>
+   <label>Cantitate<input type="number" min="1" max={selected?Math.max(0,selected.v.quantity-(cart.find(i=>i.variantId===variantId)?.quantity||0)):undefined} step="1" required value={quantity} onChange={e=>setQuantity(e.target.value)}/></label>
+   <button type="submit" className="om-pos-add" disabled={!open||busy||!selected}>Adaugă în bon</button>
+   <button type="button" className="om-pos-refresh" disabled={busy} onClick={()=>void refresh().catch(e=>setError(errorMessage(e)))}>Actualizează</button>
+  </form>
+ </div>
  <h3>Produse în bon</h3><div className="om-auth-table-wrap"><table><thead><tr><th>Produs</th><th>Cantitate</th><th>Preț</th><th>Subtotal</th><th></th></tr></thead><tbody>{enriched.map(line=><tr key={line.variantId}><td>{line.product?.sku} · {line.product?.name} · {line.variant?.size} / {line.variant?.side}</td><td>{line.quantity}</td><td>{money(Number(line.product?.retailPrice||0))}</td><td>{money(line.subtotal)}</td><td><button type="button" className="om-auth-light" disabled={busy} onClick={()=>{requestId.current=crypto.randomUUID();setCart(old=>old.filter(i=>i.variantId!==line.variantId))}}>Șterge</button></td></tr>)}{!cart.length&&<tr><td colSpan={5}>Nu sunt produse adăugate.</td></tr>}</tbody></table></div>
  <p><strong>Total de plată: {money(total)}</strong></p>
  <div className="om-auth-form-grid"><label>Recomandare medic (opțional)<select value={doctorId} onChange={e=>{requestId.current=crypto.randomUUID();setDoctorId(e.target.value);if(e.target.value){setPromoCode('');setPartnerName('')}}}><option value="">Fără recomandare</option>{doctors.map(d=><option key={d.id} value={d.id}>{d.name}{d.specialization?` — ${d.specialization}`:''}</option>)}</select></label><label>Cod partener blogger (opțional)<input maxLength={24} value={promoCode} disabled={!!doctorId} placeholder="Ex.: ORTOM" onChange={e=>{requestId.current=crypto.randomUUID();setPromoCode(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g,''));setPartnerName('')}}/><button type="button" className="om-auth-light" disabled={busy||checkingPromo||promoCode.length<4||!!doctorId} onClick={async()=>{setCheckingPromo(true);setError('');try{const r=await api<{valid:boolean;name:string}>(`/api/sales/partner-code?code=${encodeURIComponent(promoCode)}`);setPartnerName(r.name)}catch(e){setPartnerName('');setError(errorMessage(e))}finally{setCheckingPromo(false)}}}>Verifică codul</button>{partnerName&&<small role="status">✓ Partener: {partnerName}</small>}<small>Doar identitatea partenerului; comisionul nu este afișat vânzătorului.</small></label><label>Metoda de plată<select value={method} onChange={e=>{requestId.current=crypto.randomUUID();setMethod(e.target.value as typeof method)}}><option value="cash">Numerar</option><option value="card">Card</option><option value="bank">Transfer bancar</option></select></label><label>Notă (opțional)<input maxLength={500} value={note} onChange={e=>{requestId.current=crypto.randomUUID();setNote(e.target.value)}}/></label><button type="button" disabled={busy||!open||cart.length===0||total<=0} onClick={()=>void submit()}>{busy?'Se salvează…':'Confirmă vânzarea'}</button></div>
