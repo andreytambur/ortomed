@@ -64,4 +64,77 @@ export function registerAdminOverviewRoutes(app,authenticate){
     transactions:transactions.rows});
   }catch(e){next(e)}
  });
+
+ // Itemized POS sales report by Moldova local calendar dates; read-only and admin-only.
+ // Online orders are intentionally excluded until converted into an actual POS sale.
+ const validateReport=async(req,res)=>{
+  if(req.user?.role!=='admin'){res.status(403).json({error:'FORBIDDEN'});return null}
+  const {from,to,branchId='all'}=req.query;
+  const validDate=v=>typeof v==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(v)&&!Number.isNaN(Date.parse(v))&&new Date(v).toISOString().slice(0,10)===v;
+  if(!validDate(from)||!validDate(to)||from>to||(+new Date(to)- +new Date(from))/86400000>366){res.status(400).json({error:'INVALID_PERIOD'});return null}
+  if(typeof branchId!=='string'||branchId.length>80){res.status(400).json({error:'INVALID_BRANCH'});return null}
+  if(branchId!=='all'){
+   const branch=await pool.query('SELECT id FROM om_branches WHERE id=$1',[branchId]);
+   if(!branch.rowCount){res.status(400).json({error:'INVALID_BRANCH'});return null}
+  }
+  return {from,to,branchId};
+ };
+ const reportWhere=`s.created_at >= ($1::date::timestamp AT TIME ZONE 'Europe/Chisinau')
+  AND s.created_at < (($2::date + 1)::timestamp AT TIME ZONE 'Europe/Chisinau')
+  AND ($3='all' OR s.branch_id=$3)`;
+ const linesSql=`SELECT s.id::text AS "saleId",s.created_at AS "soldAt",b.name AS "branchName",
+  si.id::text AS "itemId",si.sku,si.product_name AS "productName",si.size,si.side,
+  si.quantity,si.unit_price::float8 AS "unitPrice",si.subtotal::float8 AS "amount",
+  s.payment_method AS "paymentMethod"
+  FROM om_sales s JOIN om_sale_items si ON si.sale_id=s.id
+  JOIN om_branches b ON b.id=s.branch_id WHERE ${reportWhere}`;
+ const reportTotalsSql=`SELECT
+   (SELECT COUNT(*)::int FROM om_sales s WHERE ${reportWhere}) AS "saleCount",
+   (SELECT COUNT(*)::int FROM om_sales s JOIN om_sale_items si ON si.sale_id=s.id WHERE ${reportWhere}) AS "lineCount",
+   (SELECT COALESCE(SUM(total),0)::float8 FROM om_sales s WHERE ${reportWhere}) AS gross,
+   (SELECT COALESCE(SUM(total) FILTER(WHERE payment_method='cash'),0)::float8 FROM om_sales s WHERE ${reportWhere}) AS cash,
+   (SELECT COALESCE(SUM(total) FILTER(WHERE payment_method='card'),0)::float8 FROM om_sales s WHERE ${reportWhere}) AS card,
+   (SELECT COALESCE(SUM(total) FILTER(WHERE payment_method='bank'),0)::float8 FROM om_sales s WHERE ${reportWhere}) AS bank,
+   (SELECT COALESCE(SUM(r.amount),0)::float8 FROM om_returns r
+      WHERE r.created_at >= ($1::date::timestamp AT TIME ZONE 'Europe/Chisinau')
+        AND r.created_at < (($2::date + 1)::timestamp AT TIME ZONE 'Europe/Chisinau')
+        AND ($3='all' OR r.branch_id=$3)) AS refunded`;
+ app.get('/api/admin/sales-report',authenticate,async(req,res,next)=>{
+  try{
+   const opts=await validateReport(req,res);if(!opts)return;
+   const page=Number(req.query.page??1),pageSize=50;
+   if(!Number.isSafeInteger(page)||page<1||page>100000)return res.status(400).json({error:'INVALID_PAGE'});
+   const params=[opts.from,opts.to,opts.branchId];
+   const [totals,items]=await Promise.all([
+    pool.query(reportTotalsSql,params),
+    pool.query(`${linesSql} ORDER BY s.created_at DESC,s.id DESC,si.id DESC LIMIT $4 OFFSET $5`,[...params,pageSize,(page-1)*pageSize])
+   ]);
+   res.set('Cache-Control','no-store');
+   res.json({...opts,page,pageSize,totals:{...totals.rows[0],net:totals.rows[0].gross-totals.rows[0].refunded},items:items.rows});
+  }catch(e){next(e)}
+ });
+ // Server-side CSV export avoids browser-side pagination truncation. Fail explicitly if too large.
+ app.get('/api/admin/sales-report.csv',authenticate,async(req,res,next)=>{
+  try{
+   const opts=await validateReport(req,res);if(!opts)return;
+   const params=[opts.from,opts.to,opts.branchId];
+   const count=await pool.query(`SELECT COUNT(*)::int AS count FROM om_sales s JOIN om_sale_items si ON si.sale_id=s.id WHERE ${reportWhere}`,params);
+   if(count.rows[0].count>20000)return res.status(413).json({error:'REPORT_TOO_LARGE'});
+   const items=await pool.query(`${linesSql} ORDER BY s.created_at DESC,s.id DESC,si.id DESC`,params);
+   const csvCell=v=>{
+    let txt=String(v??'');
+    if(/^[\s]*[=+@\-\t\r]/.test(txt) && !/^-?\d+(\.\d+)?$/.test(txt))txt="'"+txt; // spreadsheet formula injection
+    return '"'+txt.replace(/"/g,'""')+'"';
+   };
+   const formatDate=v=>new Intl.DateTimeFormat('ro-RO',{timeZone:'Europe/Chisinau',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hour12:false}).format(new Date(v));
+   const header=['Data / ora','SKU','Denumire produs','Mărime','Parte','Cantitate','Preț unitar (MDL)','Sumă (MDL)','Plată','Filială','ID vânzare'];
+   const lines=[header.join(';'),...items.rows.map(r=>[
+    formatDate(r.soldAt),r.sku,r.productName,r.size,r.side,r.quantity,r.unitPrice.toFixed(2).replace('.',','),r.amount.toFixed(2).replace('.',','),
+    ({cash:'Numerar',card:'Card',bank:'Transfer bancar'})[r.paymentMethod]??r.paymentMethod,r.branchName,r.saleId
+   ].map(csvCell).join(';'))];
+   res.set({'Cache-Control':'no-store','Content-Type':'text/csv; charset=utf-8','Content-Disposition':`attachment; filename="ORTOMED_vanzari_${opts.from}_${opts.to}.csv"`});
+   res.send('\ufeff'+lines.join('\r\n'));
+  }catch(e){next(e)}
+ });
+
 }

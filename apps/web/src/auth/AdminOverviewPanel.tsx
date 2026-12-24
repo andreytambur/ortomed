@@ -2,6 +2,7 @@ import {useCallback,useEffect,useMemo,useState} from 'react';
 import {Activity,ArrowRight,BarChart3,CalendarDays,ClipboardList,Package,RefreshCw,RotateCcw,ShoppingCart,TrendingUp,Truck,Wallet} from 'lucide-react';
 import {api,errorMessage} from './api';
 import './AdminOverviewPanel.css';
+import AdminSalesReport from './AdminSalesReport';
 
 type OrderStatus='pending'|'stock_checked'|'assigned'|'shipped'|'completed'|'cancelled';
 type Overview={asOf:string;localDate:string;branchId:string;branches:{id:string;name:string}[];
@@ -73,6 +74,7 @@ export default function AdminOverviewPanel({onSales,onOrders,onInventory}:{onSal
    </div>
    <div className="om-ov-card om-ov-actions"><div className="om-ov-card-heading"><h3><TrendingUp size={20}/> Acțiuni rapide</h3></div><button className="om-ov-action-primary" type="button" onClick={onSales}><ShoppingCart size={21}/> Vânzare nouă <ArrowRight size={19}/></button><button type="button" onClick={onInventory}><Package size={21}/> Catalog și stocuri <ArrowRight size={19}/></button><button type="button" onClick={onOrders}><ClipboardList size={21}/> Vezi comenzi <ArrowRight size={19}/></button><div className="om-ov-transfer-note"><Truck size={16}/> {data.transfers.inTransit} transferuri în tranzit</div></div>
   </div>
+  <AdminSalesReport branchId={branchId}/>
   <div className="om-ov-footnote">Actualizare: {time(data.asOf)} · Valorile sunt extrase din registrele PostgreSQL. „Vânzări astăzi” reprezintă vânzări minus retururi, nu numerarul fizic din casă. Pragul pentru stoc redus este 1–5 bucăți per variantă.</div>
   </>}
  </section>
