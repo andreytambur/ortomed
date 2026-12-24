@@ -6,6 +6,7 @@ import type {AuthResponse,AuthRole,AuthUser,UserListResponse,Branch,BranchListRe
 import './SecureWorkspace.css';
 import RoleWorkspace from './RoleWorkspace';
 import AdminOverviewPanel from './AdminOverviewPanel';
+import AdminReportsPanel from './AdminReportsPanel';
 import BranchManagement from './BranchManagement';
 import CashShiftsPanel from './CashShiftsPanel';
 import InventoryPanel from './InventoryPanel';
@@ -79,7 +80,7 @@ function UserManagement({selfId}:{selfId:string}){
 }
 
 export function SecureWorkspace(){
- const navigate=useNavigate();const [session,setSession]=useState<AuthResponse|null>(null);const [loading,setLoading]=useState(true);const [error,setError]=useState('');const [section,setSection]=useState<'overview'|'users'|'branches'|'cash'|'inventory'|'transfers'|'sales'|'returns'|'medical'|'bulletins'|'telegram'|'online-orders'|'partners'|'admin-telegram'|'password'>(()=>new URLSearchParams(window.location.search).get('section')==='online-orders'?'online-orders':'overview');const [signingOut,setSigningOut]=useState(false);const [mobileMenuOpen,setMobileMenuOpen]=useState(false);
+ const navigate=useNavigate();const [session,setSession]=useState<AuthResponse|null>(null);const [loading,setLoading]=useState(true);const [error,setError]=useState('');const [section,setSection]=useState<'overview'|'reports'|'users'|'branches'|'cash'|'inventory'|'transfers'|'sales'|'returns'|'medical'|'bulletins'|'telegram'|'online-orders'|'partners'|'admin-telegram'|'password'>(()=>new URLSearchParams(window.location.search).get('section')==='online-orders'?'online-orders':'overview');const [signingOut,setSigningOut]=useState(false);const [mobileMenuOpen,setMobileMenuOpen]=useState(false);
  const [bulletinCount,setBulletinCount]=useState(0);
  const [urgentBulletins,setUrgentBulletins]=useState(0);
  useEffect(()=>{
@@ -102,7 +103,7 @@ export function SecureWorkspace(){
  const navigateTo=(target:typeof section)=>{setSection(target);setMobileMenuOpen(false);window.scrollTo({top:0,behavior:'smooth'})};
  const navButton=(target:typeof section,label:string,icon:string,alert=false)=><button key={target} type="button" className={`om-side-link${section===target?' selected':''}${alert?' om-bulletin-nav-alert':''}`} aria-current={section===target?'page':undefined} onClick={()=>navigateTo(target)}><span className="om-side-icon" aria-hidden="true">{icon}</span><span>{label}</span>{alert&&bulletinCount>0&&<span className="om-bulletin-count">{bulletinCount>99?'99+':bulletinCount}</span>}{alert&&urgentBulletins>0&&<span className="om-bulletin-urgent-label">Urgent</span>}</button>;
  const navigationGroups=[
-  {label:'GENERAL',items:[navButton('overview','Panou general','⌂'),...(permissions.includes('users:manage')?[navButton('users','Utilizatori și roluri','♙'),navButton('branches','Filiale și locații','⌖')]:[])]},
+  {label:'GENERAL',items:[navButton('overview','Panou general','⌂'),...(permissions.includes('users:manage')?[navButton('reports','Rapoarte','▤'),navButton('users','Utilizatori și roluri','♙'),navButton('branches','Filiale și locații','⌖')]:[])]},
   {label:'OPERAȚIUNI',items:[...(permissions.includes('cash:write')?[navButton('cash','Casă și ture','▣')]:[]),...((user.role==='admin'||user.role==='sales')?[navButton('online-orders','Comenzi online','▤')]:[]),...(permissions.includes('sales:write')?[navButton('sales','Vânzări','🛒'),navButton('returns','Retururi','↶')]:[]),...(user.role!=='doctor'?[navButton('transfers','Transferuri','⇄')]:[])]},
   {label:'CATALOG',items:[...(user.role!=='doctor'?[navButton('inventory','Catalog și stocuri','▧')]:[]),<Link key="shop" className="om-side-link" to="/"><span className="om-side-icon" aria-hidden="true">▱</span><span>Magazin</span></Link>]},
   {label:'PARTENERI',items:[...(user.role==='admin'?[navButton('partners','Parteneri / Bloggeri','♧')]:[]),...((user.role==='admin'||user.role==='doctor')?[navButton('medical','Medici și recomandări','♡'),navButton('bulletins','Informări către medici','✉',user.role==='doctor'&&bulletinCount>0)]:[]),...(user.role==='doctor'?[navButton('telegram','Telegram','✈')]:[])]},
@@ -118,7 +119,7 @@ export function SecureWorkspace(){
   <div className="om-admin-main">
    <header className="om-auth-top"><div className="om-admin-heading"><h1>Spațiu securizat</h1><span>ORTOMED <b>ADMINISTRATION</b></span></div><div className="om-auth-profile"><div className="om-admin-profile-details"><strong>{user.name}</strong><span>{labels[user.role]} · {user.email}</span></div><button type="button" onClick={()=>void logout()} disabled={signingOut}>Deconectare</button></div></header>
    <div className="om-admin-content">
-{error&&<p className="om-auth-error" role="alert">{error}</p>}{section==='overview'&&user.role==='admin'&&<AdminOverviewPanel onSales={()=>navigateTo('sales')} onOrders={()=>navigateTo('online-orders')} onInventory={()=>navigateTo('inventory')}/>}
+{error&&<p className="om-auth-error" role="alert">{error}</p>}{section==='reports'&&user.role==='admin'&&<AdminReportsPanel/>}{section==='overview'&&user.role==='admin'&&<AdminOverviewPanel onSales={()=>navigateTo('sales')} onOrders={()=>navigateTo('online-orders')} onInventory={()=>navigateTo('inventory')}/>}
 {section==='overview'&&user.role!=='admin'&&<RoleWorkspace session={session} onUsers={()=>setSection('users')} onBranches={()=>setSection('branches')} onCash={()=>setSection('cash')} onInventory={()=>setSection('inventory')} onTransfers={()=>setSection('transfers')} onSales={()=>setSection('sales')} onMedical={()=>setSection('medical')} onBulletins={()=>setSection('bulletins')}/>}{section==='users'&&permissions.includes('users:manage')&&<UserManagement selfId={user.id}/>}{section==='branches'&&permissions.includes('users:manage')&&<BranchManagement/>}{section==='cash'&&permissions.includes('cash:write')&&<CashShiftsPanel user={user}/>} {section==='sales'&&permissions.includes('sales:write')&&<SalesPanel user={user}/>} {section==='returns'&&permissions.includes('sales:write')&&<ReturnsPanel user={user}/>} {section==='inventory'&&user.role!=='doctor'&&<InventoryPanel user={user}/>} {section==='transfers'&&user.role!=='doctor'&&<TransfersPanel user={user}/>} {section==='medical'&&(user.role==='admin'||user.role==='doctor')&&<MedicalPanel user={user}/>} {section==='bulletins'&&(user.role==='admin'||user.role==='doctor')&&<MedicalBulletinsPanel user={user}/>} {section==='telegram'&&user.role==='doctor'&&<TelegramDoctorPanel/>}{section==='online-orders'&&(user.role==='admin'||user.role==='sales')&&<OnlineOrdersPanel canEdit={user.role==='admin'}/>}{section==='partners'&&user.role==='admin'&&<MarketingPartnersPanel/>}{section==='admin-telegram'&&user.role==='admin'&&<AdminTelegramPanel/>}{section==='password'&&<PasswordPanel/>}</div></div></main>;
 }
 
