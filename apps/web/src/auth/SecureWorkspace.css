@@ -137,3 +137,16 @@
 .om-admin-telegram-code{margin-top:16px;padding:18px;border-radius:12px;background:#edf8fb;border:1px solid #cbe9ef}
 .om-admin-telegram-code code{display:block;overflow-wrap:anywhere;padding:10px;background:#fff;border-radius:8px}
 .om-admin-telegram-code a{display:inline-block;margin-top:8px;color:#087a94;font-weight:700}
+
+/* POS daily turnover: administrator only; branch scoped server-side, net of today's returns. */
+.om-pos-title .om-pos-title-copy{flex:1 1 auto;min-width:0}
+.om-pos-today{margin-left:auto;flex:0 0 315px;align-self:stretch;box-sizing:border-box;border:1px solid #bfdfeb;border-radius:13px;padding:11px 14px;background:linear-gradient(125deg,#f2fafe,#e1f4f5);color:#0b3c60;box-shadow:0 3px 12px #184d7510}
+.om-pos-today-heading{display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:12px;font-weight:800}
+.om-pos-today-heading button{font-size:18px;line-height:1;border:0;background:transparent;color:#006f99;cursor:pointer;padding:3px 6px;border-radius:6px}
+.om-pos-today-heading button:hover{background:#c6e7f0}
+.om-pos-today-total{display:block;margin:4px 0;color:#007d94;font-size:26px;font-weight:850;letter-spacing:-.3px;white-space:nowrap}
+.om-pos-today-foot{display:flex;flex-wrap:wrap;gap:5px 14px;justify-content:space-between;font-size:11px;font-weight:750}
+.om-pos-today small{display:block;margin-top:5px;color:#6c899b;font-size:10px}
+.om-pos-today-error{font-size:12px;color:#ab3040;padding:9px 0}
+@media(max-width:1250px){.om-pos-title{flex-wrap:wrap}.om-pos-title .om-pos-title-copy{flex:1 1 calc(100% - 50px)}.om-pos-today{flex:1 1 100%;margin-left:0}}
+@media(max-width:700px){.om-pos-today-total{font-size:23px}.om-pos-title .om-pos-title-copy{flex:1 1 calc(100% - 45px)}}

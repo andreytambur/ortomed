@@ -15,6 +15,30 @@ export function registerSalesRoutes(app,authenticate){
   if(provided&&provided!==req.user.branch_id){bad(res,'FORBIDDEN_BRANCH',403);return false}
   return req.user.branch_id;
  };
+ // Daily POS turnover for administrators. This is a sales ledger summary, not the physical cash drawer.
+ // Use Moldova calendar dates even when the VPS/database timezone differs.
+ app.get('/api/sales/today-summary',authenticate,(req,res,next)=>req.user?.role==='admin'?next():bad(res,'FORBIDDEN',403),async(req,res,next)=>{
+  const branchId=branch(req,res);if(branchId===false)return;
+  try{
+   const {rows}=await pool.query(`WITH day_bounds AS (
+    SELECT ((now() AT TIME ZONE 'Europe/Chisinau')::date::timestamp AT TIME ZONE 'Europe/Chisinau') AS start_at,
+           (((now() AT TIME ZONE 'Europe/Chisinau')::date + 1)::timestamp AT TIME ZONE 'Europe/Chisinau') AS end_at
+   ), sales_today AS (
+    SELECT count(*)::integer AS sale_count,COALESCE(sum(s.total),0) AS gross
+    FROM om_sales s CROSS JOIN day_bounds d
+    WHERE s.branch_id=$1 AND s.created_at>=d.start_at AND s.created_at<d.end_at
+   ), returns_today AS (
+    SELECT count(*)::integer AS return_count,COALESCE(sum(r.amount),0) AS refunded
+    FROM om_returns r CROSS JOIN day_bounds d
+    WHERE r.branch_id=$1 AND r.created_at>=d.start_at AND r.created_at<d.end_at
+   )
+   SELECT s.sale_count AS "saleCount",s.gross::text AS "gross",r.return_count AS "returnCount",r.refunded::text AS "refunded",(s.gross-r.refunded)::text AS "net",
+    (now() AT TIME ZONE 'Europe/Chisinau')::date::text AS "localDate"
+   FROM sales_today s CROSS JOIN returns_today r`,[branchId]);
+   res.set('Cache-Control','no-store');
+   res.json({summary:rows[0]});
+  }catch(e){next(e)}
+ });
  app.get('/api/sales',authenticate,allow,async(req,res,next)=>{
   const branchId=branch(req,res);if(branchId===false)return;
   try{

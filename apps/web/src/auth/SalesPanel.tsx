@@ -9,6 +9,7 @@ type Sale={id:string;branchName:string;sellerName:string;paymentMethod:'cash'|'c
 type DoctorChoice={id:string;name:string;specialization:string};
 type Shift={id:string;branchId:string;status:'open'|'closed'};
 type CartLine={variantId:string;quantity:number};
+type TodaySummary={saleCount:number;gross:string;returnCount:number;refunded:string;net:string;localDate:string};
 const money=(n:number)=>`${n.toFixed(2)} MDL`;
 const normalizeSearch=(value:string)=>value.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLocaleLowerCase('ro-MD').trim();
 const paymentLabels={cash:'Numerar',card:'Card',bank:'Transfer bancar'};
@@ -17,6 +18,8 @@ export default function SalesPanel({user}:{user:AuthUser}){
  const admin=user.role==='admin';const [branches,setBranches]=useState<Branch[]>([]);
  const [branchId,setBranchId]=useState(admin?'central':user.branchId||'');
  const [catalog,setCatalog]=useState<Catalog|null>(null),[shifts,setShifts]=useState<Shift[]>([]),[sales,setSales]=useState<Sale[]>([]);
+ const [todaySummary,setTodaySummary]=useState<TodaySummary|null>(null);
+ const [todayError,setTodayError]=useState(false);
  const [doctors,setDoctors]=useState<DoctorChoice[]>([]),[doctorId,setDoctorId]=useState('');
  const [promoCode,setPromoCode]=useState('');
  const [partnerName,setPartnerName]=useState('');
@@ -27,12 +30,23 @@ export default function SalesPanel({user}:{user:AuthUser}){
  const searchAreaRef=useRef<HTMLDivElement>(null);
  const [method,setMethod]=useState<'cash'|'card'|'bank'>('cash'),[note,setNote]=useState('');
  const [busy,setBusy]=useState(false),[error,setError]=useState(''),[notice,setNotice]=useState('');
+ const refreshToday=useCallback(async()=>{
+  if(!admin||!branchId)return;
+  try{
+   const r=await api<{summary:TodaySummary}>('/api/sales/today-summary?branchId='+encodeURIComponent(branchId));
+   setTodaySummary(r.summary);setTodayError(false);
+  }catch{
+   setTodaySummary(null);setTodayError(true);
+  }
+ },[admin,branchId]);
  const refresh=useCallback(async()=>{
   if(!branchId)return;
   const query=`?branchId=${encodeURIComponent(branchId)}`;
   const [c,sh,sa]=await Promise.all([api<Catalog>('/api/inventory/catalog'+query),api<{shifts:Shift[]}>('/api/cash/shifts'+query),api<{sales:Sale[]}>('/api/sales'+query)]);
   setCatalog(c);setShifts(sh.shifts);setSales(sa.sales);
- },[branchId]);
+  if(admin)await refreshToday();
+ },[branchId,admin,refreshToday]);
+ useEffect(()=>{if(!admin||!branchId)return;const timer=window.setInterval(()=>{void refreshToday()},60000);return()=>window.clearInterval(timer)},[admin,branchId,refreshToday]);
  useEffect(()=>{let live=true;api<{doctors:DoctorChoice[]}>('/api/medical/choices').then(r=>{if(live)setDoctors(r.doctors)}).catch(e=>{if(live)setError(errorMessage(e))});return()=>{live=false}},[]);
  useEffect(()=>{let live=true;api<BranchListResponse>('/api/branches').then(r=>{if(live)setBranches(r.branches)}).catch(e=>{if(live)setError(errorMessage(e))});return()=>{live=false}},[]);
  useEffect(()=>{setCart([]);setVariantId('');setProductId('');setSearch('');setSearchOpen(false);void refresh().catch(e=>setError(errorMessage(e)))},[refresh]);
@@ -74,7 +88,16 @@ export default function SalesPanel({user}:{user:AuthUser}){
   try{const result=await api<{id:string;total:string}>('/api/sales',{method:'POST',body:JSON.stringify({requestId:requestId.current,branchId,items:cart,paymentMethod:method,note,doctorId:doctorId||null,promoCode:promoCode||null})});setNotice(`Vânzarea a fost înregistrată: ${result.total} MDL · ${result.id}`);setCart([]);requestId.current=crypto.randomUUID();setNote('');setDoctorId('');setPromoCode('');setPartnerName('');await refresh()}
   catch(e){setError(errorMessage(e));await refresh().catch(()=>{})}finally{setBusy(false)}
  };
- return <section className="om-auth-panel om-pos-v2"><div className="om-pos-title"><span className="om-pos-title-symbol" aria-hidden="true">🛒</span><div><h2>Vânzări la tejghea · PostgreSQL</h2><p>Înregistrare tranzacțională: tură deschisă obligatorie, stoc din filiala atribuită și prețul retail din catalog. Acesta este un registru intern, <strong>nu un bon fiscal</strong>.</p></div></div>
+ return <section className="om-auth-panel om-pos-v2"><div className="om-pos-title"><span className="om-pos-title-symbol" aria-hidden="true">🛒</span><div className="om-pos-title-copy"><h2>Vânzări la tejghea · PostgreSQL</h2><p>Înregistrare tranzacțională: tură deschisă obligatorie, stoc din filiala atribuită și prețul retail din catalog. Acesta este un registru intern, <strong>nu un bon fiscal</strong>.</p></div>
+ {admin&&<aside className="om-pos-today" aria-label="Vânzări de astăzi" aria-live="polite">
+   <div className="om-pos-today-heading"><span>◷ Vânzări astăzi</span><button type="button" title="Actualizează suma de astăzi" aria-label="Actualizează vânzările de astăzi" onClick={()=>void refreshToday()}>↻</button></div>
+   {todayError?<div className="om-pos-today-error">Nu s-a putut încărca sumarul.</div>:<>
+     <strong className="om-pos-today-total">{todaySummary?money(Number(todaySummary.net)):'— MDL'}</strong>
+     <div className="om-pos-today-foot"><span>{todaySummary?`${todaySummary.saleCount} vânzări`:'Se încarcă…'}</span><span>{todaySummary&&Number(todaySummary.refunded)>0?`Retururi: −${money(Number(todaySummary.refunded))}`:'Net după retururi'}</span></div>
+   </>}
+   <small>Filiala selectată · ziua curentă (Moldova) · registru intern</small>
+ </aside>}
+ </div>
  <div className="om-pos-status-bar">
   <div className="om-pos-status-branch">⌖ <strong>Filiala</strong>{admin?<select aria-label="Filiala" value={branchId} onChange={e=>{requestId.current=crypto.randomUUID();setBranchId(e.target.value)}}>{branches.filter(b=>b.active).map(b=><option value={b.id} key={b.id}>{b.name}</option>)}</select>:<span>{branches.find(b=>b.id===branchId)?.name||branchId}</span>}</div>
   <div className="om-pos-status-shift">▣ <strong>Tură de casă</strong><span className={`om-pos-shift-pill${open?' is-open':''}`}>{open?'Deschisă':'Închisă'}</span></div>
