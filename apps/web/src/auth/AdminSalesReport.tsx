@@ -17,12 +17,18 @@ export default function AdminSalesReport({branchId}:{branchId:string}){
  const [to,setTo]=useState(localToday);
  const [filters,setFilters]=useState(()=>({from:daysAgo(6),to:localToday(),branchId}));
  const [page,setPage]=useState(1);
+ const [activePreset,setActivePreset]=useState<number|null>(7);
  const [report,setReport]=useState<SalesReport|null>(null);
  const [busy,setBusy]=useState(false);
  const [downloading,setDownloading]=useState(false);
  const [error,setError]=useState('');
  const [generation,setGeneration]=useState(0);
- const choose=(days:number)=>{setFrom(daysAgo(days-1));setTo(localToday())};
+ const choose=(days:number)=>{
+  const nextFrom=daysAgo(days-1),nextTo=localToday();
+  setFrom(nextFrom);setTo(nextTo);setActivePreset(days);
+  setPage(1);setFilters({from:nextFrom,to:nextTo,branchId});
+  setGeneration(x=>x+1);
+ };
  const load=useCallback(async()=>{
   setBusy(true);setError('');
   try{
@@ -52,9 +58,9 @@ export default function AdminSalesReport({branchId}:{branchId:string}){
  return <section className="om-report" aria-label="Raport detaliat de vânzări">
   <div className="om-report-heading"><div><h3><FileSpreadsheet size={21}/> Raport vânzări pe perioadă</h3><p>Fiecare produs vândut este afișat separat, cu SKU, denumire și metodă de plată. Doar vânzări înregistrate la tejghea.</p></div></div>
   <form className="om-report-filters" onSubmit={e=>{e.preventDefault();apply()}}>
-   <label>De la<input type="date" value={from} onChange={e=>setFrom(e.target.value)}/></label>
-   <label>Până la<input type="date" value={to} onChange={e=>setTo(e.target.value)}/></label>
-   <div className="om-report-presets"><button type="button" onClick={()=>choose(1)}>Astăzi</button><button type="button" onClick={()=>choose(7)}>7 zile</button><button type="button" onClick={()=>choose(30)}>30 zile</button></div>
+   <label>De la<input type="date" value={from} onChange={e=>{setFrom(e.target.value);setActivePreset(null)}}/></label>
+   <label>Până la<input type="date" value={to} onChange={e=>{setTo(e.target.value);setActivePreset(null)}}/></label>
+   <div className="om-report-presets" role="group" aria-label="Perioade rapide">{([1,7,30] as const).map(days=><button key={days} type="button" className={activePreset===days?"is-active":undefined} aria-pressed={activePreset===days} onClick={()=>choose(days)}>{days===1?"Astăzi":`${days} zile`}</button>)}</div>
    <button className="om-report-apply" type="submit"><CalendarRange size={16}/> Generează raport</button>
    <button type="button" className="om-report-download" disabled={!report||busy||downloading||report.totals.lineCount===0} onClick={()=>void download()}><Download size={16}/> {downloading?'Export...':'Export CSV / Excel'}</button>
   </form>
