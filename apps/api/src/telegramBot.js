@@ -33,8 +33,6 @@ async function activate(code,userId,chatId){
   // A Telegram account can be bound only to one doctor, and vice versa.
   const partnerTaken=await client.query('SELECT 1 FROM om_partner_telegram_links WHERE telegram_user_id=$1',[userId]);
   if(partnerTaken.rowCount){await client.query('ROLLBACK');return false}
-  const adminTaken=await client.query('SELECT 1 FROM om_telegram_admin_links WHERE telegram_user_id=$1',[userId]);
-  if(adminTaken.rowCount){await client.query('ROLLBACK');return false}
   const taken=await client.query('SELECT doctor_id FROM om_telegram_doctor_links WHERE telegram_user_id=$1 AND doctor_id<>$2',[userId,u.doctor_id]);
   if(taken.rowCount){await client.query('ROLLBACK');return false}
   await client.query(`INSERT INTO om_telegram_doctor_links(doctor_id,auth_user_id,chat_id,telegram_user_id)
@@ -58,9 +56,9 @@ async function activateAdmin(code,userId,chatId){
     FOR UPDATE OF c`,[hashTelegramCode(code)]);
   if(!r.rowCount){await client.query('ROLLBACK');return false}
   const adminId=r.rows[0].auth_user_id;
-  // Prevent a private Telegram account becoming a doctor, partner and admin recipient simultaneously.
+  // Allow one Telegram account to receive admin orders and doctor messages.
+  // Partner and other administrator identities remain isolated.
   const conflicts=await client.query(`SELECT
-    EXISTS(SELECT 1 FROM om_telegram_doctor_links WHERE telegram_user_id=$1) AS doctor,
     EXISTS(SELECT 1 FROM om_partner_telegram_links WHERE telegram_user_id=$1) AS partner,
     EXISTS(SELECT 1 FROM om_telegram_admin_links WHERE telegram_user_id=$1 AND auth_user_id<>$2) AS admin`,[userId,adminId]);
   if(Object.values(conflicts.rows[0]).some(Boolean)){await client.query('ROLLBACK');return false}
@@ -398,8 +396,8 @@ async function handle(update){
   return send(chatId,'✅ Notificările administrative ORTOMED au fost activate. Noile comenzi online vor sosi aici.');
  }
  const adminLink=await linkedAdmin(userId,chatId);
- if(adminLink){
-  if(cb)await call('answerCallbackQuery',{callback_query_id:cb.id}).catch(()=>{});
+ // Explicit admin command works without taking over the doctor's menu.
+ if(msg?.text?.trim()==='/admin' && adminLink){
   return send(chatId,`Bună ziua, ${safeText(adminLink.name)}! Notificările de comenzi online sunt active. Gestionați comenzile în https://ortomed.md/workspace`);
  }
  if(msg?.text?.startsWith('/start bp_')){
@@ -416,7 +414,14 @@ async function handle(update){
   return send(chatId,'✅ Contul Telegram a fost asociat cu ORTOMED. Alegeți o opțiune din meniul de mai jos.',{reply_markup:menu});
  }
  const link=await linked(userId,chatId);
- if(!link)return send(chatId,'Acces restricționat. Autentificați-vă în cabinetul medicului ORTOMED și generați codul de asociere.');
+ // A doctor+admin keeps the original doctor menu; admin order notices arrive independently.
+ if(!link){
+  if(adminLink){
+   if(cb)await call('answerCallbackQuery',{callback_query_id:cb.id}).catch(()=>{});
+   return send(chatId,`Bună ziua, ${safeText(adminLink.name)}! Notificările de comenzi online sunt active. Gestionați comenzile în https://ortomed.md/workspace`);
+  }
+  return send(chatId,'Acces restricționat. Autentificați-vă în cabinetul medicului ORTOMED și generați codul de asociere.');
+ }
  if(cb){
   const action=cb.data||'';
   // Callback acknowledgements are Telegram popups, not new chat messages.
