@@ -11,7 +11,8 @@
     "start": "node src/server.js",
     "bootstrap:admin": "node src/bootstrap-admin.js",
     "check": "node --check src/server.js && node --check src/bootstrap-admin.js && node --check src/security.js && node --check src/telegramBot.js && node --check src/telegramLink.js",
-    "telegram": "node src/telegramBot.js"
+    "telegram": "node src/telegramBot.js",
+    "migrate:admin-telegram": "node src/migrate-admin-telegram.js"
   },
   "dependencies": {
     "argon2": "^0.41.1",

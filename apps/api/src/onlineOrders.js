@@ -92,6 +92,11 @@ export function registerOnlineOrderRoutes(app,authenticate){
     await client.query(`INSERT INTO om_partner_online_attributions(order_id,partner_id,attribution_source,submitted_code,percent_snapshot,attributed_total)
      VALUES($1,$2,$3,$4,$5,$6)`,[r.rows[0].id,partner.id,partnerSource,submittedCode,partner.commission_percent,amount]);
    }
+   // Durable Telegram outbox: once per new order and active administrator.
+   // No stock is reserved or deducted by notification creation.
+   await client.query(`INSERT INTO om_telegram_admin_order_notifications(order_id,auth_user_id)
+     SELECT $1,u.id FROM auth_users u WHERE u.role='admin' AND u.is_active=true
+     ON CONFLICT(order_id,auth_user_id) DO NOTHING`,[r.rows[0].id]);
    await client.query('COMMIT');
    res.status(201).json({orderId:r.rows[0].id,orderNumber:String(r.rows[0].order_number),total:Number(amount),status:'pending'});
   }catch(e){await client.query('ROLLBACK').catch(()=>{});if(e.code==='23505'){

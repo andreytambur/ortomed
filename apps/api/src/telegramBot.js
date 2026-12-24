@@ -33,6 +33,8 @@ async function activate(code,userId,chatId){
   // A Telegram account can be bound only to one doctor, and vice versa.
   const partnerTaken=await client.query('SELECT 1 FROM om_partner_telegram_links WHERE telegram_user_id=$1',[userId]);
   if(partnerTaken.rowCount){await client.query('ROLLBACK');return false}
+  const adminTaken=await client.query('SELECT 1 FROM om_telegram_admin_links WHERE telegram_user_id=$1',[userId]);
+  if(adminTaken.rowCount){await client.query('ROLLBACK');return false}
   const taken=await client.query('SELECT doctor_id FROM om_telegram_doctor_links WHERE telegram_user_id=$1 AND doctor_id<>$2',[userId,u.doctor_id]);
   if(taken.rowCount){await client.query('ROLLBACK');return false}
   await client.query(`INSERT INTO om_telegram_doctor_links(doctor_id,auth_user_id,chat_id,telegram_user_id)
@@ -44,6 +46,77 @@ async function activate(code,userId,chatId){
   await client.query('COMMIT');return true;
  }catch(e){await client.query('ROLLBACK');if(e.code==='23505')return false;throw e}finally{client.release()}
 }
+
+// Administrator association uses a separate one-time token and the EXISTING bot.
+async function activateAdmin(code,userId,chatId){
+ const client=await pool.connect();
+ try{
+  await client.query('BEGIN');
+  const r=await client.query(`SELECT c.auth_user_id FROM om_telegram_admin_codes c
+    JOIN auth_users u ON u.id=c.auth_user_id
+    WHERE c.code_hash=$1 AND c.expires_at>now() AND u.role='admin' AND u.is_active=true
+    FOR UPDATE OF c`,[hashTelegramCode(code)]);
+  if(!r.rowCount){await client.query('ROLLBACK');return false}
+  const adminId=r.rows[0].auth_user_id;
+  // Prevent a private Telegram account becoming a doctor, partner and admin recipient simultaneously.
+  const conflicts=await client.query(`SELECT
+    EXISTS(SELECT 1 FROM om_telegram_doctor_links WHERE telegram_user_id=$1) AS doctor,
+    EXISTS(SELECT 1 FROM om_partner_telegram_links WHERE telegram_user_id=$1) AS partner,
+    EXISTS(SELECT 1 FROM om_telegram_admin_links WHERE telegram_user_id=$1 AND auth_user_id<>$2) AS admin`,[userId,adminId]);
+  if(Object.values(conflicts.rows[0]).some(Boolean)){await client.query('ROLLBACK');return false}
+  await client.query(`INSERT INTO om_telegram_admin_links(auth_user_id,telegram_user_id,chat_id)
+    VALUES($1,$2,$3) ON CONFLICT(auth_user_id) DO UPDATE
+    SET telegram_user_id=excluded.telegram_user_id,chat_id=excluded.chat_id,linked_at=now()`,[adminId,userId,chatId]);
+  await client.query('DELETE FROM om_telegram_admin_codes WHERE auth_user_id=$1',[adminId]);
+  await audit(client,adminId,'ADMIN_TELEGRAM_LINKED',adminId);
+  await client.query('COMMIT');return true;
+ }catch(e){await client.query('ROLLBACK').catch(()=>{});if(e.code==='23505')return false;throw e}finally{client.release()}
+}
+async function linkedAdmin(userId,chatId){
+ const r=await pool.query(`SELECT l.auth_user_id AS id,u.name FROM om_telegram_admin_links l
+   JOIN auth_users u ON u.id=l.auth_user_id WHERE l.telegram_user_id=$1 AND l.chat_id=$2
+   AND u.role='admin' AND u.is_active=true`,[userId,chatId]);
+ return r.rows[0]||null;
+}
+const safeText=value=>String(value??'').replace(/[\x00-\x1f\x7f]/g,' ').slice(0,140);
+async function deliverAdminOrders(){
+ const {rows}=await pool.query(`SELECT n.id,n.order_id,n.auth_user_id,l.chat_id,o.order_number,
+    o.customer_name,o.customer_phone,o.delivery_method,o.delivery_city,o.delivery_street,o.delivery_building,
+    o.total FROM om_telegram_admin_order_notifications n
+    JOIN om_telegram_admin_links l ON l.auth_user_id=n.auth_user_id
+    JOIN auth_users u ON u.id=n.auth_user_id
+    JOIN om_online_orders o ON o.id=n.order_id
+    WHERE n.state='pending' AND n.next_attempt_at<=now() AND u.role='admin' AND u.is_active=true
+    ORDER BY n.id LIMIT 20`);
+ for(const row of rows){
+  try{
+   const items=await pool.query(`SELECT i.sku,i.product_name,i.size,i.side,i.quantity,
+    COALESCE((SELECT quantity FROM om_inventory WHERE branch_id='central' AND variant_id=i.variant_id),0)::int AS central,
+    COALESCE((SELECT SUM(inv.quantity) FROM om_inventory inv JOIN om_branches b ON b.id=inv.branch_id
+      WHERE inv.variant_id=i.variant_id AND b.is_active=true),0)::int AS total_available
+    FROM om_online_order_items i WHERE i.order_id=$1 ORDER BY i.sku,i.size,i.side`,[row.order_id]);
+   const lines=items.rows.map(i=>{
+    const needed=Number(i.quantity),central=Number(i.central),overall=Number(i.total_available);
+    const icon=central>=needed?'✅':overall>=needed?'🚚':'⚠️';
+    return `${icon} ${safeText(i.sku)} · ${safeText(i.size)}/${safeText(i.side)} ×${needed}\n${safeText(i.product_name)}\nCentral: ${central}; total filiale: ${overall}`;
+   });
+   const address=[row.delivery_city,row.delivery_street,row.delivery_building].filter(Boolean).map(safeText).join(', ');
+   const message=[`🛒 ORTOMED · Comandă nouă #${row.order_number}`,
+    `Client: ${safeText(row.customer_name)}`,
+    `Telefon: ${safeText(row.customer_phone)}`,
+    `Livrare: ${safeText(row.delivery_method)}${address?' — '+address:''}`,
+    `Total: ${money(row.total)}`,'',...lines,'',
+    'ℹ️ Stoc informativ la momentul notificării. Nu este rezervat.',
+    'Verificați din nou înainte de confirmare.'].join('\n').slice(0,3900);
+   await send(row.chat_id,message,{reply_markup:{inline_keyboard:[[{text:'📋 Deschide Comenzi online',url:'https://ortomed.md/workspace?section=online-orders&order='+row.order_id}]]}});
+   await pool.query("UPDATE om_telegram_admin_order_notifications SET state='sent',sent_at=now() WHERE id=$1",[row.id]);
+  }catch(e){console.error('Admin order Telegram delivery:',String(e.message).slice(0,180));
+   await pool.query(`UPDATE om_telegram_admin_order_notifications SET attempts=attempts+1,
+     next_attempt_at=now()+make_interval(secs=>LEAST(3600,30*power(2,LEAST(attempts,6)))::int) WHERE id=$1`,[row.id]);
+  }
+ }
+}
+
 async function report(link,chatId,period){
  // Europe/Chisinau calendar boundaries are computed by PostgreSQL; intervals are half-open.
  const bounds=period==='week'?`(date_trunc('week',now() AT TIME ZONE 'Europe/Chisinau') AT TIME ZONE 'Europe/Chisinau')`:`(date_trunc('month',now() AT TIME ZONE 'Europe/Chisinau') AT TIME ZONE 'Europe/Chisinau')`;
@@ -190,6 +263,8 @@ async function activatePartner(code,userId,chatId){
   const pid=r.rows[0].partner_id;
   const doctor=await client.query('SELECT 1 FROM om_telegram_doctor_links WHERE telegram_user_id=$1',[userId]);
   if(doctor.rowCount){await client.query('ROLLBACK');return false}
+  const adminTaken=await client.query('SELECT 1 FROM om_telegram_admin_links WHERE telegram_user_id=$1',[userId]);
+  if(adminTaken.rowCount){await client.query('ROLLBACK');return false}
   const existing=await client.query('SELECT partner_id FROM om_partner_telegram_links WHERE telegram_user_id=$1 AND partner_id<>$2',[userId,pid]);
   if(existing.rowCount){await client.query('ROLLBACK');return false}
   await client.query(`INSERT INTO om_partner_telegram_links(partner_id,telegram_user_id,chat_id)
@@ -317,6 +392,16 @@ async function handle(update){
  const chat=cb?.message?.chat||msg?.chat,user=cb?.from||msg?.from;
  if(chat?.type!=='private'||!user?.id)return;
  const chatId=chat.id, userId=user.id;
+ if(msg?.text?.startsWith('/start adm_')){
+  const code=msg.text.split(/\s+/)[1]?.slice(4)||'';
+  if(!/^[a-f0-9]{36}$/.test(code)||!await activateAdmin(code,userId,chatId))return send(chatId,'Codul administratorului este invalid sau expirat. Generați altul în ORTOMED.');
+  return send(chatId,'✅ Notificările administrative ORTOMED au fost activate. Noile comenzi online vor sosi aici.');
+ }
+ const adminLink=await linkedAdmin(userId,chatId);
+ if(adminLink){
+  if(cb)await call('answerCallbackQuery',{callback_query_id:cb.id}).catch(()=>{});
+  return send(chatId,`Bună ziua, ${safeText(adminLink.name)}! Notificările de comenzi online sunt active. Gestionați comenzile în https://ortomed.md/workspace`);
+ }
  if(msg?.text?.startsWith('/start bp_')){
   const value=msg.text.split(/\s+/)[1]?.slice(3)||'';
   if(!/^[a-f0-9]{36}$/.test(value)||!await activatePartner(value,userId,chatId))return send(chatId,'Codul partenerului este invalid sau expirat. Generați altul din cabinet.');
@@ -429,7 +514,7 @@ async function main(){
      last=update.update_id;
      await lock.query("UPDATE om_telegram_runtime SET last_update_id=$1 WHERE name='poller'",[last]);
     }
-    if(Date.now()>=nextDelivery){await queueEvents();await deliver();await deliverPartnerMessages();nextDelivery=Date.now()+2500}
+    if(Date.now()>=nextDelivery){await queueEvents();await deliver();await deliverPartnerMessages();await deliverAdminOrders();nextDelivery=Date.now()+2500}
    }catch(e){console.error('Telegram polling error:',String(e.message).slice(0,180));await delay(5000)}
   }
  }finally{await lock.query('SELECT pg_advisory_unlock(859101)').catch(()=>{});lock.release();await pool.end()}

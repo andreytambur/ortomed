@@ -87,3 +87,5 @@
 .om-orders-hub .om-ord-overview>button.om-ord-stat.om-ord-stat-active{border:2px solid #007aa9;box-shadow:0 0 0 2px rgba(0,122,169,.1);padding:13px 11px}
 .om-orders-hub .om-ord-overview>button.om-ord-stat:focus-visible{outline:3px solid #00a2be;outline-offset:3px}
 @media(prefers-reduced-motion:reduce){.om-orders-hub .om-ord-overview>button.om-ord-stat{transition:none}.om-orders-hub .om-ord-overview>button.om-ord-stat:hover{transform:none}}
+
+.om-admin-all-branches{margin-top:18px;padding:14px;border:1px solid #cbdfea;border-radius:12px;background:#f6fbfe}.om-admin-stock-branch-item{display:grid;gap:5px;margin:9px 0;padding:10px;border-radius:9px;background:white}.om-admin-stock-branch-item small{overflow-wrap:anywhere}
