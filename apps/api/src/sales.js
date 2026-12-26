@@ -1,6 +1,7 @@
 // ORTOMED 08.57.3. Sales are server-side atomic, never from DEMO/localStorage.
 import {pool,audit} from './db.js';
 import {can} from './security.js';
+import {priceSaleLines,moneyFromCents} from './discountPricing.js';
 const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const bad=(res,error,status=400)=>res.status(status).json({error});
 const formatCents=n=>(n/100).toFixed(2);
@@ -66,7 +67,7 @@ export function registerSalesRoutes(app,authenticate){
  });
  app.post('/api/sales',authenticate,allow,async(req,res,next)=>{
   const branchId=branch(req,res);if(branchId===false)return;
-  const requestId=req.body?.requestId,method=req.body?.paymentMethod,note=req.body?.note??'',items=req.body?.items,doctorId=req.body?.doctorId||null,promoCode=typeof req.body?.promoCode==='string'?req.body.promoCode.trim().toUpperCase():'';
+  const requestId=req.body?.requestId,method=req.body?.paymentMethod,note=req.body?.note??'',items=req.body?.items,receiptDiscount=req.body?.discount??null,doctorId=req.body?.doctorId||null,promoCode=typeof req.body?.promoCode==='string'?req.body.promoCode.trim().toUpperCase():'';
   if((doctorId!==null&&(typeof doctorId!=='string'||!uuid.test(doctorId)))||typeof branchId!=='string'||!uuid.test(requestId)||!['cash','card','bank'].includes(method)||typeof note!=='string'||note.length>500||!Array.isArray(items)||items.length<1||items.length>40)return bad(res,'INVALID_SALE');
   if((promoCode&&!/^[A-Z0-9]{4,24}$/.test(promoCode))||(promoCode&&doctorId))return bad(res,promoCode&&doctorId?'REFERRAL_CONFLICT_DOCTOR':'INVALID_PROMO_CODE',409);
   if(items.some(i=>!i||!uuid.test(i.variantId)||!Number.isSafeInteger(i.quantity)||i.quantity<1||i.quantity>1000000))return bad(res,'INVALID_SALE');
@@ -85,34 +86,42 @@ export function registerSalesRoutes(app,authenticate){
    const duplicate=await client.query('SELECT id,branch_id,total FROM om_sales WHERE request_id=$1',[requestId]);
    if(duplicate.rowCount){await client.query('ROLLBACK');if(duplicate.rows[0].branch_id!==branchId)return bad(res,'IDEMPOTENCY_CONFLICT',409);return res.json({ok:true,id:duplicate.rows[0].id,total:duplicate.rows[0].total,replayed:true})}
    const saleLines=[];
-   let totalCents=0;
    // Consistent lock order prevents deadlocks for multi-item sales.
    for(const i of [...items].sort((a,b)=>a.variantId.localeCompare(b.variantId))){
     const variant=await client.query(`SELECT v.id,v.size,v.side,p.sku,p.name,p.retail_price FROM om_product_variants v JOIN om_products p ON p.id=v.product_id WHERE v.id=$1 AND v.is_active=true AND p.is_active=true`,[i.variantId]);
     if(!variant.rowCount){await client.query('ROLLBACK');return bad(res,'INVALID_VARIANT',409)}
     const v=variant.rows[0];const price=cents(v.retail_price);
     if(price===null||price<=0){await client.query('ROLLBACK');return bad(res,'INVALID_PRICE',409)}
-    const line=price*i.quantity;
-    if(!Number.isSafeInteger(line)||!Number.isSafeInteger(totalCents+line)||totalCents+line>99999999999999){await client.query('ROLLBACK');return bad(res,'INVALID_AMOUNT')}
-    totalCents+=line;
     await client.query('SELECT pg_advisory_xact_lock(hashtextextended($1,0))',[branchId+':'+i.variantId]);
     await client.query('INSERT INTO om_inventory(branch_id,variant_id,quantity) VALUES($1,$2,0) ON CONFLICT DO NOTHING',[branchId,i.variantId]);
     const inv=await client.query('SELECT quantity FROM om_inventory WHERE branch_id=$1 AND variant_id=$2 FOR UPDATE',[branchId,i.variantId]);
     const before=inv.rows[0].quantity;
     if(before<i.quantity){await client.query('ROLLBACK');return bad(res,'INSUFFICIENT_STOCK',409)}
-    saleLines.push({v,quantity:i.quantity,price,subtotal:line,before});
+    saleLines.push({v,variantId:i.variantId,quantity:i.quantity,price,unitCents:price,discount:i.discount??null,before});
    }
-   const {rows}=await client.query(`INSERT INTO om_sales(request_id,branch_id,shift_id,seller_id,payment_method,total,note,doctor_id,doctor_percent) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9) RETURNING id`,[requestId,branchId,shiftId,req.user.id,method,formatCents(totalCents),note.trim(),doctorId,doctorPercent]);
+   // Catalog prices are always fetched from PostgreSQL. Recalculate all discounts server-side.
+   let priced;
+   try{priced=priceSaleLines(saleLines,receiptDiscount,req.user.role)}
+   catch(e){await client.query('ROLLBACK');return bad(res,e.message==='DISCOUNT_LIMIT_EXCEEDED'?e.message:e.message.startsWith('DISCOUNT')||e.message==='ZERO_TOTAL_SALE'?e.message:'INVALID_SALE',e.message==='DISCOUNT_LIMIT_EXCEEDED'?403:400)}
+   const {originalCents,totalDiscountCents,totalCents}=priced;
+   const {rows}=await client.query(`INSERT INTO om_sales(request_id,branch_id,shift_id,seller_id,payment_method,total,note,doctor_id,doctor_percent,original_total,discount_total,discount_type,discount_value)
+    VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13) RETURNING id`,
+    [requestId,branchId,shiftId,req.user.id,method,moneyFromCents(totalCents),note.trim(),doctorId,doctorPercent,moneyFromCents(originalCents),moneyFromCents(totalDiscountCents),receiptDiscount?.type||null,receiptDiscount?.value??null]);
    const saleId=rows[0].id;
-   for(const line of saleLines){
-    const {v,quantity,price,subtotal,before}=line;
-    await client.query(`INSERT INTO om_sale_items(sale_id,variant_id,sku,product_name,size,side,quantity,unit_price,subtotal) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9)`,[saleId,v.id,v.sku,v.name,v.size,v.side,quantity,formatCents(price),formatCents(subtotal)]);
+   for(const line of priced.lines){
+    const {v,quantity,price,before,originalCents:base,netCents,totalDiscountCents:discountCents}=line;
+    // unit_price is the approximate net unit price for display. Financial totals and returns
+    // use the exact line subtotal, which preserves bani for fixed and mixed discounts.
+    const approximateUnit=Math.round(netCents/quantity);
+    await client.query(`INSERT INTO om_sale_items(sale_id,variant_id,sku,product_name,size,side,quantity,unit_price,subtotal,original_unit_price,original_subtotal,discount_amount,discount_type,discount_value)
+     VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14)`,
+     [saleId,v.id,v.sku,v.name,v.size,v.side,quantity,moneyFromCents(approximateUnit),moneyFromCents(netCents),moneyFromCents(price),moneyFromCents(base),moneyFromCents(discountCents),line.discount?.type||null,line.discount?.value??null]);
     await client.query('UPDATE om_inventory SET quantity=$3,updated_at=now() WHERE branch_id=$1 AND variant_id=$2',[branchId,v.id,before-quantity]);
     await client.query(`INSERT INTO om_inventory_adjustments(branch_id,variant_id,actor_id,delta,before_quantity,after_quantity,reason) VALUES($1,$2,$3,$4,$5,$6,$7)`,[branchId,v.id,req.user.id,-quantity,before,before-quantity,`Vânzare ${saleId}`]);
    }
-   if(partner){await client.query(`INSERT INTO om_partner_offline_sales(sale_id,partner_id,promo_code,percent_snapshot,basis_total) VALUES($1,$2,$3,$4,$5)`,[saleId,partner.id,promoCode,partner.commission_percent,formatCents(totalCents)]);}
-   await audit(client,req.user.id,'SALE_CREATED',null,{saleId,branchId,shiftId,paymentMethod:method,total:formatCents(totalCents),items:saleLines.length,doctorId,partnerId:partner?.id||null});
-   await client.query('COMMIT');res.status(201).json({ok:true,id:saleId,total:formatCents(totalCents)});
+   if(partner){await client.query(`INSERT INTO om_partner_offline_sales(sale_id,partner_id,promo_code,percent_snapshot,basis_total) VALUES($1,$2,$3,$4,$5)`,[saleId,partner.id,promoCode,partner.commission_percent,moneyFromCents(totalCents)]);}
+   await audit(client,req.user.id,'SALE_CREATED',null,{saleId,branchId,shiftId,paymentMethod:method,total:moneyFromCents(totalCents),originalTotal:moneyFromCents(originalCents),discount:moneyFromCents(totalDiscountCents),items:saleLines.length,doctorId,partnerId:partner?.id||null});
+   await client.query('COMMIT');res.status(201).json({ok:true,id:saleId,total:moneyFromCents(totalCents),discount:moneyFromCents(totalDiscountCents)});
   }catch(e){await client.query('ROLLBACK');if(e.code==='23505'&&e.constraint==='om_sales_request_id_key'){
    try{const {rows}=await pool.query('SELECT id,branch_id,total FROM om_sales WHERE request_id=$1',[requestId]);if(rows[0]?.branch_id===branchId)return res.json({ok:true,id:rows[0].id,total:rows[0].total,replayed:true})}catch{}
    return bad(res,'IDEMPOTENCY_CONFLICT',409);

@@ -1,6 +1,7 @@
 // ORTOMED 08.57.4: internal returns ledger; no payment processor or fiscal refund.
 import {pool,audit} from './db.js';
 import {can} from './security.js';
+import {refundLineCents} from './discountPricing.js';
 const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const bad=(res,error,status=400)=>res.status(status).json({error});
 const toCents=(n)=>Math.round(Number(n)*100);
@@ -24,7 +25,7 @@ export function registerReturnRoutes(app,authenticate){
   try{
    const sale=await pool.query(`SELECT id,branch_id AS "branchId",payment_method AS "paymentMethod",total,created_at AS "createdAt" FROM om_sales WHERE id=$1 AND branch_id=$2`,[req.params.id,branchId]);
    if(!sale.rowCount)return bad(res,'SALE_NOT_FOUND',404);
-   const {rows}=await pool.query(`SELECT i.id AS "saleItemId",i.variant_id AS "variantId",i.sku,i.product_name AS "productName",i.size,i.side,i.quantity,i.unit_price AS "unitPrice",COALESCE((SELECT sum(ri.quantity)::integer FROM om_return_items ri JOIN om_returns r ON r.id=ri.return_id WHERE ri.sale_item_id=i.id),0) AS "returnedQuantity" FROM om_sale_items i WHERE i.sale_id=$1 ORDER BY i.sku,i.size,i.side`,[req.params.id]);
+   const {rows}=await pool.query(`SELECT i.id AS "saleItemId",i.variant_id AS "variantId",i.sku,i.product_name AS "productName",i.size,i.side,i.quantity,i.unit_price AS "unitPrice",i.subtotal,COALESCE((SELECT sum(ri.quantity)::integer FROM om_return_items ri JOIN om_returns r ON r.id=ri.return_id WHERE ri.sale_item_id=i.id),0) AS "returnedQuantity" FROM om_sale_items i WHERE i.sale_id=$1 ORDER BY i.sku,i.size,i.side`,[req.params.id]);
    res.json({sale:sale.rows[0],items:rows});
   }catch(e){next(e)}
  });
@@ -48,11 +49,11 @@ export function registerReturnRoutes(app,authenticate){
    if(!saleResult.rowCount){await client.query('ROLLBACK');return bad(res,'SALE_NOT_FOUND',404)}
    const sale=saleResult.rows[0];const lines=[];let amountCents=0;
    for(const item of [...items].sort((a,b)=>a.saleItemId.localeCompare(b.saleItemId))){
-    const {rows}=await client.query(`SELECT i.id,i.variant_id,i.quantity,i.unit_price,COALESCE((SELECT sum(ri.quantity)::integer FROM om_return_items ri WHERE ri.sale_item_id=i.id),0) AS returned FROM om_sale_items i WHERE i.id=$1 AND i.sale_id=$2`,[item.saleItemId,saleId]);
+    const {rows}=await client.query(`SELECT i.id,i.variant_id,i.quantity,i.unit_price,i.subtotal,COALESCE((SELECT sum(ri.quantity)::integer FROM om_return_items ri WHERE ri.sale_item_id=i.id),0) AS returned FROM om_sale_items i WHERE i.id=$1 AND i.sale_id=$2`,[item.saleItemId,saleId]);
     const line=rows[0];if(!line){await client.query('ROLLBACK');return bad(res,'INVALID_RETURN_ITEM',409)}
     if(item.quantity>line.quantity-line.returned){await client.query('ROLLBACK');return bad(res,'RETURN_QUANTITY_EXCEEDED',409)}
-    const lineCents=toCents(line.unit_price)*item.quantity;
-    if(!Number.isSafeInteger(lineCents)||!Number.isSafeInteger(amountCents+lineCents)||lineCents<=0){await client.query('ROLLBACK');return bad(res,'INVALID_AMOUNT')}
+    const lineCents=refundLineCents(toCents(line.subtotal),line.quantity,line.returned,item.quantity);
+    if(!Number.isSafeInteger(lineCents)||!Number.isSafeInteger(amountCents+lineCents)||lineCents<0){await client.query('ROLLBACK');return bad(res,'INVALID_AMOUNT')}
     amountCents+=lineCents;lines.push({...line,returnQty:item.quantity,lineCents});
    }
    if(sale.payment_method==='cash'){
@@ -68,7 +69,7 @@ export function registerReturnRoutes(app,authenticate){
     const {rows:stock}=await client.query('SELECT quantity FROM om_inventory WHERE branch_id=$1 AND variant_id=$2 FOR UPDATE',[branchId,line.variant_id]);
     const before=stock[0].quantity,after=before+line.returnQty;
     if(after>2147483647){await client.query('ROLLBACK');return bad(res,'STOCK_LIMIT_EXCEEDED',409)}
-    await client.query('INSERT INTO om_return_items(return_id,sale_item_id,quantity,unit_price,subtotal) VALUES($1,$2,$3,$4,$5)',[returnId,line.id,line.returnQty,line.unit_price,money(line.lineCents)]);
+    await client.query('INSERT INTO om_return_items(return_id,sale_item_id,quantity,unit_price,subtotal) VALUES($1,$2,$3,$4,$5)',[returnId,line.id,line.returnQty,money(Math.round(line.lineCents/line.returnQty)),money(line.lineCents)]);
     await client.query('UPDATE om_inventory SET quantity=$3,updated_at=now() WHERE branch_id=$1 AND variant_id=$2',[branchId,line.variant_id,after]);
     await client.query('INSERT INTO om_inventory_adjustments(branch_id,variant_id,actor_id,delta,before_quantity,after_quantity,reason) VALUES($1,$2,$3,$4,$5,$6,$7)',[branchId,line.variant_id,req.user.id,line.returnQty,before,after,`Retur ${returnId} / vânzare ${saleId}`]);
    }

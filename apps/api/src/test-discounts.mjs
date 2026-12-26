@@ -1,0 +1,18 @@
+import assert from 'node:assert/strict';
+import {priceSaleLines,refundLineCents} from './discountPricing.js';
+const price=(lines,receipt,role='admin')=>priceSaleLines(lines,receipt,role);
+const ex=[{unitCents:170000,quantity:2},{unitCents:50000,quantity:1}];
+assert.equal(price(ex,{type:'percent',value:'10'}).totalCents,351000);
+assert.equal(price(ex,{type:'fixed',value:'200'}).totalCents,370000);
+assert.equal(price([{unitCents:170000,quantity:1,discount:{type:'fixed',value:'200'}}],null).totalCents,150000);
+assert.equal(price([{unitCents:10000,quantity:2,discount:{type:'percent',value:'10'}}],{type:'percent',value:'10'}).totalCents,16200);
+assert.throws(()=>price([{unitCents:10000,quantity:1,discount:{type:'percent',value:'11'}}],null,'sales'),/DISCOUNT_LIMIT/);
+assert.throws(()=>price([{unitCents:10000,quantity:1,discount:{type:'percent',value:'10'}}],{type:'percent',value:'1'},'sales'),/DISCOUNT_LIMIT/);
+assert.equal(price([{unitCents:10000,quantity:1,discount:{type:'percent',value:'100'}},{unitCents:20000,quantity:1}],null).totalCents,20000);
+assert.throws(()=>price([{unitCents:10000,quantity:1}],{type:'percent',value:'100'}),/ZERO_TOTAL/);
+const split=price([{unitCents:10001,quantity:3},{unitCents:333,quantity:2}],{type:'fixed',value:'1.01'});
+assert.equal(split.lines.reduce((sum,x)=>sum+x.netCents,0),split.totalCents);
+let back=0;for(let i=0;i<3;i++)back+=refundLineCents(split.lines[0].netCents,3,i,1);
+assert.equal(back,split.lines[0].netCents);
+assert.equal(refundLineCents(0,2,0,1),0);
+console.log('ORTOMED discount tests OK');

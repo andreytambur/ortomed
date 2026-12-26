@@ -3,7 +3,7 @@ import type {FormEvent} from 'react';
 import {api,errorMessage} from './api';
 import type {AuthUser,Branch,BranchListResponse} from './api';
 type Sale={id:string;branchId:string;branchName:string;sellerName:string;paymentMethod:'cash'|'card'|'bank';total:string;createdAt:string};
-type ReturnItem={saleItemId:string;variantId:string;sku:string;productName:string;size:string;side:string;quantity:number;returnedQuantity:number;unitPrice:string};
+type ReturnItem={saleItemId:string;variantId:string;sku:string;productName:string;size:string;side:string;quantity:number;returnedQuantity:number;unitPrice:string;subtotal:string};
 type SaleDetail={sale:{id:string;paymentMethod:'cash'|'card'|'bank';total:string};items:ReturnItem[]};
 type ReturnRow={id:string;saleId:string;amount:string;refundMethod:string;reason:string;operatorName:string;createdAt:string};
 type Shift={id:string;branchId:string;status:'open'|'closed'};
@@ -26,7 +26,7 @@ export default function ReturnsPanel({user}:{user:AuthUser}){
   try{const d=await api<SaleDetail>(`/api/returns/sales/${encodeURIComponent(id)}?branchId=${encodeURIComponent(branchId)}`);setDetail(d)}catch(e){setError(errorMessage(e))}
  };
  const selected=detail?.items.map(i=>({...i,quantityToReturn:Number(quantities[i.saleItemId]||0)})).filter(i=>i.quantityToReturn>0)||[];
- const amount=selected.reduce((sum,i)=>sum+Math.round(Number(i.unitPrice)*100)*i.quantityToReturn,0)/100;
+ const amount=selected.reduce((sum,i)=>{const cents=Math.round(Number(i.subtotal)*100),q=i.quantity;const cumulative=(units:number)=>Math.floor((cents*units+Math.floor(q/2))/q);return sum+cumulative(i.returnedQuantity+i.quantityToReturn)-cumulative(i.returnedQuantity)},0)/100;
  const open=shifts.some(s=>s.branchId===branchId&&s.status==='open');
  const valid=selected.length>0&&selected.every(i=>Number.isSafeInteger(i.quantityToReturn)&&i.quantityToReturn<=i.quantity-i.returnedQuantity)&&reason.trim().length>=3&&reason.trim().length<=500;
  const submit=async(e:FormEvent)=>{e.preventDefault();if(!detail||!open||!valid||busy)return;setBusy(true);setError('');setNotice('');
